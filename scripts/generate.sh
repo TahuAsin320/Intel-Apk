@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "3.2"
+        versionCode 8
+        versionName "3.4"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -133,7 +133,7 @@ cat > app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
     <path android:fillColor="#0D0D16" android:strokeColor="#5B6078" android:strokeWidth="1"
         android:pathData="M54,54 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"/>
     <path android:fillColor="#C9CEDE" android:pathData="M54,26 L58,32 L54,30.2 L50,32 Z"/>
-    <path android:fillColor="none" android:strokeColor="#AEB4C8" android:strokeWidth="1"
+    <path android:fillColor="#00000000" android:strokeColor="#AEB4C8" android:strokeWidth="1"
         android:pathData="M54,24 L54,30 M48,28 L52,28 M56,28 L60,28"/>
     <path android:fillColor="#B7BDD1" android:pathData="M54,38 L62,46 L59,60 L54,64 L49,60 L46,46 Z"/>
     <path android:fillColor="#7A8098" android:pathData="M54,38 L54,64 L49,60 L46,46 Z"/>
@@ -207,10 +207,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -319,35 +317,38 @@ fun App() {
                         Spacer(Modifier.height(14.dp))
                         StatusCard(busy, progress, skor, statusText)
                         Spacer(Modifier.height(16.dp))
-                        PressableButton(nomor.isNotBlank() && !busy) {
-                            if (!busy && nomor.isNotBlank()) {
-                                busy = true
-                                progress = 0
-                                statusText = "Menyiapkan…"
-                                hasil = emptyList()
-                                scope.launch {
-                                    val cached = loadCache(prefs, nomor, nama, kota, username, email)
-                                    if (cached != null) {
-                                        hasil = cached
-                                        busy = false
-                                        progress = 100
-                                        statusText = "Dari cache (<24 jam)"
-                                    } else {
-                                        val res = withContext(Dispatchers.IO) {
-                                            lookupAll(nomor, nama, kota, username, email) { p, s ->
-                                                progress = p
-                                                statusText = s
+                        PressableButton(
+                            enabled = nomor.isNotBlank() && !busy,
+                            onClick = {
+                                if (!busy && nomor.isNotBlank()) {
+                                    busy = true
+                                    progress = 0
+                                    statusText = "Menyiapkan…"
+                                    hasil = emptyList()
+                                    scope.launch {
+                                        val cached = loadCache(prefs, nomor, nama, kota, username, email)
+                                        if (cached != null) {
+                                            hasil = cached
+                                            busy = false
+                                            progress = 100
+                                            statusText = "Dari cache (<24 jam)"
+                                        } else {
+                                            val res = withContext(Dispatchers.IO) {
+                                                lookupAll(nomor, nama, kota, username, email) { p, s ->
+                                                    progress = p
+                                                    statusText = s
+                                                }
                                             }
+                                            saveCache(prefs, nomor, nama, kota, username, email, res)
+                                            hasil = res
+                                            busy = false
+                                            progress = 100
+                                            statusText = "Selesai · ${res.size} temuan"
                                         }
-                                        saveCache(prefs, nomor, nama, kota, username, email, res)
-                                        hasil = res
-                                        busy = false
-                                        progress = 100
-                                        statusText = "Selesai · ${res.size} temuan"
                                     }
                                 }
                             }
-                        } {
+                        ) {
                             Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
                                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
@@ -401,13 +402,19 @@ fun MenuScreen(onStart: () -> Unit) {
                 fontSize = 12.sp, letterSpacing = 4.sp)
             Spacer(Modifier.height(20.dp))
             Text(
-                "OSINT toolkit untuk mencari jejak digital dari satu nomor, nama, foto, username, atau email. 50+ platform sekaligus, satu laporan.",
-                color = TextSub, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
+                "Recon toolkit. Cari jejak digital dari satu input.",
+                color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "50+ platform · nomor, nama, foto, username, email · satu laporan.",
+                color = TextSub, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp
             )
             Spacer(Modifier.height(26.dp))
             GlassStartButton(onClick = onStart)
             Spacer(Modifier.height(10.dp))
-            Text("v3.2 · by TahuAsin", color = TextDim, fontSize = 11.sp)
+            Text("v3.4 · by TahuAsin", color = TextDim, fontSize = 11.sp)
         }
     }
 }
@@ -439,18 +446,11 @@ fun Title3D(text: String) {
         letterSpacing = 3.sp
     )
     Box(contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            style = baseStyle.copy(color = Color(0xCC000000)),
-            modifier = Modifier.offset(3.dp, 4.dp)
-        )
+        Text(text, style = baseStyle.copy(color = Color(0xCC000000)),
+            modifier = Modifier.offset(3.dp, 4.dp))
         Text(text, style = baseStyle, color = AccentPurple, modifier = Modifier.offset(1.5.dp, 2.dp))
         Text(text, style = baseStyle, color = AccentBlue, modifier = Modifier.offset(0.dp, 1.dp))
-        Text(
-            text = text,
-            style = baseStyle,
-            color = Color(0xFFE8ECFF)
-        )
+        Text(text, style = baseStyle, color = Color(0xFFE8ECFF))
     }
 }
 
@@ -550,7 +550,10 @@ fun SettingsTab(prefs: SharedPreferences) {
     GlassCard {
         Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(10.dp))
-        PressableButton(true) { prefs.edit().clear().apply() } {
+        PressableButton(
+            enabled = true,
+            onClick = { prefs.edit().clear().apply() }
+        ) {
             Text("HAPUS CACHE", color = Color.White, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
@@ -564,7 +567,7 @@ fun InfoTab() {
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v3.2", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("RECON v3.4", color = TextWhite, fontWeight = FontWeight.SemiBold)
         Text("Intelligence App — OSINT toolkit 50+ platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.",
