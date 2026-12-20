@@ -17,8 +17,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK path
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          ls "$ANDROID_SDK_ROOT" || true
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
       - name: Generate Android project
         run: |
@@ -26,7 +30,9 @@ jobs:
           bash scripts/generate.sh
 
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+        run: |
+          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.7; fi
+          chmod +x gradlew
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
