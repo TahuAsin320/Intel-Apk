@@ -1,7 +1,15 @@
  #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p app/src/main/java/com/tahuasin/nomorintel app/src/main/res/values
+mkdir -p app/src/main/java/com/tahuasin/recon \
+         app/src/main/res/values \
+         app/src/main/res/drawable \
+         app/src/main/res/mipmap-anydpi-v26 \
+         app/src/main/res/mipmap-mdpi \
+         app/src/main/res/mipmap-hdpi \
+         app/src/main/res/mipmap-xhdpi \
+         app/src/main/res/mipmap-xxhdpi \
+         app/src/main/res/mipmap-xxxhdpi
 
 cat > settings.gradle <<'EOF'
 pluginManagement {
@@ -11,7 +19,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "NomorIntel"
+rootProject.name = "Recon"
 include ':app'
 EOF
 
@@ -37,14 +45,14 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 android {
-    namespace 'com.tahuasin.nomorintel'
+    namespace 'com.tahuasin.recon'
     compileSdk 34
     defaultConfig {
-        applicationId "com.tahuasin.nomorintel"
+        applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "2.1"
+        versionCode 6
+        versionName "3.2"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -77,14 +85,16 @@ cat > app/src/main/AndroidManifest.xml <<'EOF'
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:allowBackup="true"
-        android:label="NomorIntel"
+        android:label="RECON"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
-        android:theme="@style/Theme.NomorIntel">
+        android:theme="@style/Theme.Recon">
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.NomorIntel">
+            android:theme="@style/Theme.Recon">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -97,7 +107,7 @@ EOF
 cat > app/src/main/res/values/themes.xml <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NomorIntel" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Recon" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#05050A</item>
         <item name="android:navigationBarColor">#05050A</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -106,8 +116,59 @@ cat > app/src/main/res/values/themes.xml <<'EOF'
 </resources>
 EOF
 
-cat > app/src/main/java/com/tahuasin/nomorintel/MainActivity.kt <<'EOF'
-package com.tahuasin.nomorintel
+cat > app/src/main/res/drawable/ic_launcher_background.xml <<'EOF'
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#08080F" android:pathData="M0,0 h108 v108 h-108 z"/>
+</vector>
+EOF
+
+cat > app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#13131F" android:strokeColor="#9AA0B8" android:strokeWidth="1.6"
+        android:pathData="M54,54 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0"/>
+    <path android:fillColor="#0D0D16" android:strokeColor="#5B6078" android:strokeWidth="1"
+        android:pathData="M54,54 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"/>
+    <path android:fillColor="#C9CEDE" android:pathData="M54,26 L58,32 L54,30.2 L50,32 Z"/>
+    <path android:fillColor="none" android:strokeColor="#AEB4C8" android:strokeWidth="1"
+        android:pathData="M54,24 L54,30 M48,28 L52,28 M56,28 L60,28"/>
+    <path android:fillColor="#B7BDD1" android:pathData="M54,38 L62,46 L59,60 L54,64 L49,60 L46,46 Z"/>
+    <path android:fillColor="#7A8098" android:pathData="M54,38 L54,64 L49,60 L46,46 Z"/>
+    <path android:fillColor="#8E94AB" android:pathData="M44,46 L20,40 L24,48 L38,52 L46,54 Z"/>
+    <path android:fillColor="#6E748B" android:pathData="M64,46 L88,40 L84,48 L70,52 L62,54 Z"/>
+    <path android:fillColor="#A8AEC4" android:pathData="M42,54 L16,54 L22,60 L38,60 L47,59 Z"/>
+    <path android:fillColor="#8F95AC" android:pathData="M66,54 L92,54 L86,60 L70,60 L61,59 Z"/>
+    <path android:fillColor="#C9CEDE" android:pathData="M52,42 L56,42 L57,58 L51,58 Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#8086A0" android:strokeWidth="0.9"
+        android:pathData="M30,36 L78,64 M78,36 L30,64"/>
+    <path android:fillColor="#E3E7F2" android:pathData="M32,20 L76,20 L72,24 L36,24 Z"/>
+    <path android:fillColor="#9CA2B8" android:pathData="M34,86 L74,86 L70,82 L38,82 Z"/>
+</vector>
+EOF
+
+cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+EOF
+
+python3 - <<'PY'
+import base64
+png_1x1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+)
+for d in ["mipmap-mdpi","mipmap-hdpi","mipmap-xhdpi","mipmap-xxhdpi","mipmap-xxxhdpi"]:
+    with open(f"app/src/main/res/{d}/ic_launcher.png","wb") as f:
+        f.write(png_1x1)
+PY
+
+cat > app/src/main/java/com/tahuasin/recon/MainActivity.kt <<'EOF'
+package com.tahuasin.recon
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -119,6 +180,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,6 +188,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -144,11 +207,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -176,16 +245,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val BgTop = Color(0xFF0A0A14)
-val BgMid = Color(0xFF141428)
-val BgBot = Color(0xFF1E1E3A)
-val GlassBg = Color(0x14FFFFFF)
-val GlassBorder = Color(0x26FFFFFF)
+val BgTop = Color(0xFF05050C)
+val BgMid = Color(0xFF111124)
+val BgBot = Color(0xFF1A1A32)
+val GlassBg = Color(0x16FFFFFF)
+val GlassBorder = Color(0x30FFFFFF)
 val TextWhite = Color(0xFFF5F5F7)
 val TextSub = Color(0xFFB0B0BC)
 val TextDim = Color(0xFF7A7A88)
 val AccentBlue = Color(0xFF3B82F6)
 val AccentPurple = Color(0xFF8B5CF6)
+val AccentCyan = Color(0xFF22D3EE)
 val AccentGreen = Color(0xFF22C55E)
 val AccentAmber = Color(0xFFF59E0B)
 
@@ -194,7 +264,8 @@ data class Hasil(val platform: String, val title: String, val detail: String, va
 @Composable
 fun App() {
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("ni", Context.MODE_PRIVATE) }
+    val prefs = remember { ctx.getSharedPreferences("recon", Context.MODE_PRIVATE) }
+    var screen by remember { mutableStateOf(0) }
     var tab by remember { mutableStateOf(0) }
     var nomor by remember { mutableStateOf("") }
     var nama by remember { mutableStateOf("") }
@@ -226,162 +297,278 @@ fun App() {
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgTop, BgMid, BgBot)))) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(listOf(AccentBlue, AccentPurple))),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Search, null, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("NOMOR INTEL", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 20.sp)
-                        Text("50+ platform · OSINT", color = TextSub, fontSize = 12.sp)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
+            if (screen == 0) {
+                MenuScreen(onStart = { screen = 1; tab = 0 })
+            } else {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    HeaderBar3D()
+                    Spacer(Modifier.height(18.dp))
 
-                if (tab == 0) {
-                    GlassCard {
-                        Text("Cari akun dari satu nomor", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("50+ platform, 1 laporan · scan 3 menit", color = TextSub, fontSize = 12.sp)
+                    if (tab == 0) {
+                        SearchForm(
+                            nomor, { nomor = it },
+                            nama, { nama = it },
+                            kota, { kota = it },
+                            username, { username = it },
+                            email, { email = it },
+                            showMore, { showMore = !showMore },
+                            fotoUri, { picker.launch("image/*") },
+                            exif, skor
+                        )
                         Spacer(Modifier.height(14.dp))
-                        GlassField(nomor, { nomor = it }, "Nomor HP *", Icons.Default.Phone)
-                        Spacer(Modifier.height(8.dp))
-                        GlassField(nama, { nama = it }, "Nama (opsional)", Icons.Default.Person)
-                        Spacer(Modifier.height(8.dp))
-                        GlassField(kota, { kota = it }, "Kota (opsional)", Icons.Default.LocationOn)
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GlassActionTile(
-                                if (fotoUri != null) "Foto ✓" else "Tambah Foto",
-                                if (fotoUri != null) "EXIF aktif" else "+25%",
-                                fotoUri != null,
-                                { picker.launch("image/*") },
-                                Modifier.weight(1f)
-                            )
-                            GlassActionTile(
-                                if (showMore) "Detail ▲" else "Detail ▼",
-                                "username, email",
-                                false,
-                                { showMore = !showMore },
-                                Modifier.weight(1f)
-                            )
-                        }
-                        if (showMore) {
-                            Spacer(Modifier.height(8.dp))
-                            GlassField(username, { username = it }, "Username (opsional)", Icons.Default.AlternateEmail)
-                            Spacer(Modifier.height(8.dp))
-                            GlassField(email, { email = it }, "Email (opsional)", Icons.Default.Email)
-                        }
-                    }
-
-                    if (exif != null) {
-                        Spacer(Modifier.height(12.dp))
-                        GlassCard {
-                            Text("EXIF FOTO", color = AccentBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(exif!!, color = TextWhite, fontSize = 12.sp)
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    GlassCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("AKTIVITAS SCAN", color = AccentBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(if (busy) "RUNNING" else "READY",
-                                color = if (busy) AccentAmber else AccentGreen,
-                                fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF))) {
-                            Box(Modifier.fillMaxWidth((if (busy) progress else skor).coerceIn(0, 100) / 100f)
-                                .height(8.dp).clip(RoundedCornerShape(4.dp))
-                                .background(Brush.horizontalGradient(listOf(AccentBlue, AccentPurple))))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(if (busy) statusText.ifBlank { "Menyiapkan…" } else "Estimasi akurasi: $skor%",
-                            color = TextSub, fontSize = 12.sp)
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    PressableButton(nomor.isNotBlank() && !busy) {
-                        if (!busy && nomor.isNotBlank()) {
-                            busy = true
-                            progress = 0
-                            statusText = "Menyiapkan…"
-                            hasil = emptyList()
-                            scope.launch {
-                                val cached = loadCache(prefs, nomor, nama, kota, username, email)
-                                if (cached != null) {
-                                    hasil = cached
-                                    busy = false
-                                    progress = 100
-                                    statusText = "Dari cache (<24 jam)"
-                                } else {
-                                    val res = withContext(Dispatchers.IO) {
-                                        lookupAll(nomor, nama, kota, username, email) { p, s ->
-                                            progress = p
-                                            statusText = s
+                        StatusCard(busy, progress, skor, statusText)
+                        Spacer(Modifier.height(16.dp))
+                        PressableButton(nomor.isNotBlank() && !busy) {
+                            if (!busy && nomor.isNotBlank()) {
+                                busy = true
+                                progress = 0
+                                statusText = "Menyiapkan…"
+                                hasil = emptyList()
+                                scope.launch {
+                                    val cached = loadCache(prefs, nomor, nama, kota, username, email)
+                                    if (cached != null) {
+                                        hasil = cached
+                                        busy = false
+                                        progress = 100
+                                        statusText = "Dari cache (<24 jam)"
+                                    } else {
+                                        val res = withContext(Dispatchers.IO) {
+                                            lookupAll(nomor, nama, kota, username, email) { p, s ->
+                                                progress = p
+                                                statusText = s
+                                            }
                                         }
+                                        saveCache(prefs, nomor, nama, kota, username, email, res)
+                                        hasil = res
+                                        busy = false
+                                        progress = 100
+                                        statusText = "Selesai · ${res.size} temuan"
                                     }
-                                    saveCache(prefs, nomor, nama, kota, username, email, res)
-                                    hasil = res
-                                    busy = false
-                                    progress = 100
-                                    statusText = "Selesai · ${res.size} temuan"
                                 }
                             }
+                        } {
+                            Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
+                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
-                    } {
-                        Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
-                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+                        if (hasil.isNotEmpty()) {
+                            Spacer(Modifier.height(18.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("HASIL", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("${hasil.size} temuan", color = TextSub, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            hasil.forEach { h ->
+                                HasilRow(h)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
                     }
 
-                    if (hasil.isNotEmpty()) {
-                        Spacer(Modifier.height(18.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("HASIL", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("${hasil.size} temuan", color = TextSub, fontSize = 12.sp)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        hasil.forEach { h ->
-                            HasilRow(h)
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
+                    if (tab == 1) SettingsTab(prefs)
+                    if (tab == 2) InfoTab()
                 }
-
-                if (tab == 1) {
-                    GlassCard {
-                        Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(Modifier.height(10.dp))
-                        PressableButton(true) {
-                            prefs.edit().clear().apply()
-                            statusText = "Cache dibersihkan"
-                        } { Text("HAPUS CACHE", color = Color.White, fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.height(10.dp))
-                        Text("Scan Google berjalan 3 menit total (query disebar merata + cookie jar). Hasil disimpan 24 jam — scan ulang nomor sama langsung dari cache.",
-                            color = TextSub, fontSize = 12.sp)
-                    }
-                }
-
-                if (tab == 2) {
-                    GlassCard {
-                        Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Text("NomorIntel v2.1", color = TextWhite, fontWeight = FontWeight.SemiBold)
-                        Text("OSINT toolkit — 50+ platform.", color = TextSub, fontSize = 12.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.",
-                            color = TextDim, fontSize = 12.sp)
-                    }
-                }
+                BottomNavBar(tab, onHome = { screen = 0 }, onSelect = { tab = it })
             }
-            BottomNavBar(tab) { tab = it }
         }
+    }
+}
+
+@Composable
+fun MenuScreen(onStart: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                .background(GlassBg)
+                .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.size(140.dp).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0x33FFFFFF), Color.Transparent))),
+                contentAlignment = Alignment.Center) {
+                Image(painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                    contentDescription = "RECON",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(120.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            Title3D("RECON")
+            Spacer(Modifier.height(6.dp))
+            Text("INTELLIGENCE APP", color = AccentBlue, fontWeight = FontWeight.Bold,
+                fontSize = 12.sp, letterSpacing = 4.sp)
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "OSINT toolkit untuk mencari jejak digital dari satu nomor, nama, foto, username, atau email. 50+ platform sekaligus, satu laporan.",
+                color = TextSub, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(26.dp))
+            GlassStartButton(onClick = onStart)
+            Spacer(Modifier.height(10.dp))
+            Text("v3.2 · by TahuAsin", color = TextDim, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun GlassStartButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "start")
+    Box(
+        Modifier.fillMaxWidth().height(64.dp).scale(scale)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0x2AFFFFFF))
+            .border(1.2.dp, Brush.horizontalGradient(listOf(AccentBlue, AccentPurple)),
+                RoundedCornerShape(18.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("MULAI", color = Color.White, fontWeight = FontWeight.Black,
+            fontSize = 20.sp, letterSpacing = 6.sp)
+    }
+}
+
+@Composable
+fun Title3D(text: String) {
+    val baseStyle = TextStyle(
+        fontSize = 48.sp,
+        fontWeight = FontWeight.Black,
+        letterSpacing = 3.sp
+    )
+    Box(contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            style = baseStyle.copy(color = Color(0xCC000000)),
+            modifier = Modifier.offset(3.dp, 4.dp)
+        )
+        Text(text, style = baseStyle, color = AccentPurple, modifier = Modifier.offset(1.5.dp, 2.dp))
+        Text(text, style = baseStyle, color = AccentBlue, modifier = Modifier.offset(0.dp, 1.dp))
+        Text(
+            text = text,
+            style = baseStyle,
+            color = Color(0xFFE8ECFF)
+        )
+    }
+}
+
+@Composable
+fun HeaderBar3D() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(AccentBlue, AccentPurple))),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Search, null, tint = Color.White)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("RECON", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 22.sp, letterSpacing = 2.sp)
+            Text("INTELLIGENCE APP", color = TextSub, fontSize = 10.sp, letterSpacing = 2.sp)
+        }
+    }
+}
+
+@Composable
+fun SearchForm(
+    nomor: String, setNomor: (String) -> Unit,
+    nama: String, setNama: (String) -> Unit,
+    kota: String, setKota: (String) -> Unit,
+    username: String, setUsername: (String) -> Unit,
+    email: String, setEmail: (String) -> Unit,
+    showMore: Boolean, toggleMore: () -> Unit,
+    fotoUri: Uri?, onPickPhoto: () -> Unit,
+    exif: String?, skor: Int
+) {
+    GlassCard {
+        Text("Cari akun dari satu nomor", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("50+ platform, 1 laporan · scan 3 menit", color = TextSub, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        GlassField(nomor, setNomor, "Nomor HP *", Icons.Default.Phone)
+        Spacer(Modifier.height(8.dp))
+        GlassField(nama, setNama, "Nama (opsional)", Icons.Default.Person)
+        Spacer(Modifier.height(8.dp))
+        GlassField(kota, setKota, "Kota (opsional)", Icons.Default.LocationOn)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassActionTile(
+                if (fotoUri != null) "Foto ✓" else "Tambah Foto",
+                if (fotoUri != null) "EXIF aktif" else "+25%",
+                fotoUri != null,
+                onPickPhoto,
+                Modifier.weight(1f)
+            )
+            GlassActionTile(
+                if (showMore) "Detail ▲" else "Detail ▼",
+                "username, email",
+                false,
+                toggleMore,
+                Modifier.weight(1f)
+            )
+        }
+        if (showMore) {
+            Spacer(Modifier.height(8.dp))
+            GlassField(username, setUsername, "Username (opsional)", Icons.Default.AlternateEmail)
+            Spacer(Modifier.height(8.dp))
+            GlassField(email, setEmail, "Email (opsional)", Icons.Default.Email)
+        }
+    }
+    if (exif != null) {
+        Spacer(Modifier.height(12.dp))
+        GlassCard {
+            Text("EXIF FOTO", color = AccentBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(exif, color = TextWhite, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String) {
+    GlassCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("AKTIVITAS SCAN", color = AccentBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(if (busy) "RUNNING" else "READY",
+                color = if (busy) AccentAmber else AccentGreen,
+                fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF))) {
+            Box(Modifier.fillMaxWidth((if (busy) progress else skor).coerceIn(0, 100) / 100f)
+                .height(8.dp).clip(RoundedCornerShape(4.dp))
+                .background(Brush.horizontalGradient(listOf(AccentBlue, AccentPurple))))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if (busy) statusText.ifBlank { "Menyiapkan…" } else "Estimasi akurasi: $skor%",
+            color = TextSub, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun SettingsTab(prefs: SharedPreferences) {
+    GlassCard {
+        Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.height(10.dp))
+        PressableButton(true) { prefs.edit().clear().apply() } {
+            Text("HAPUS CACHE", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Scan Google berjalan 3 menit total (query disebar + cookie jar). Hasil disimpan 24 jam.",
+            color = TextSub, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun InfoTab() {
+    GlassCard {
+        Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("RECON v3.2", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("Intelligence App — OSINT toolkit 50+ platform.", color = TextSub, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.",
+            color = TextDim, fontSize = 12.sp)
     }
 }
 
@@ -471,13 +658,14 @@ fun HasilRow(h: Hasil) {
 }
 
 @Composable
-fun BottomNavBar(tab: Int, onSelect: (Int) -> Unit) {
+fun BottomNavBar(tab: Int, onHome: () -> Unit, onSelect: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Color(0xCC12121A))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        NavItem("Home", Icons.Default.Home, tab == 0) { onSelect(0) }
+        NavItem("Menu", Icons.Default.Home, false) { onHome() }
+        NavItem("Search", Icons.Default.Search, tab == 0) { onSelect(0) }
         NavItem("Settings", Icons.Default.Settings, tab == 1) { onSelect(1) }
         NavItem("Info", Icons.Default.Info, tab == 2) { onSelect(2) }
     }
@@ -492,11 +680,11 @@ fun NavItem(label: String, icon: ImageVector, active: Boolean, onClick: () -> Un
         Modifier.scale(scale).clip(RoundedCornerShape(14.dp))
             .background(if (active) Color(0x333B82F6) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, null, tint = if (active) AccentBlue else TextSub)
-        Text(label, color = if (active) AccentBlue else TextSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = if (active) AccentBlue else TextSub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -531,10 +719,8 @@ suspend fun lookupAll(
 
     val bersih = nomor.replace("+", "").replace(" ", "").replace("-", "")
     val intl = if (bersih.startsWith("0")) "62" + bersih.substring(1) else bersih
-
     val out = mutableListOf<Hasil>()
 
-    // fast tasks
     val fast: List<suspend () -> Unit> = listOf(
         { val r = tryGet(client, "https://wa.me/$intl")
           val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
@@ -595,7 +781,6 @@ suspend fun lookupAll(
         val secLeft = ((budgetMs - idx * perQueryMs) / 1000).toInt().coerceAtLeast(0)
         onProgress((8 + ((idx.toFloat() / total) * 92)).toInt(),
             "Google ${idx + 1}/$total · $label · sisa ${secLeft / 60}m${secLeft % 60}s")
-
         val fetched = googleQuery(client, query)
         if (fetched.isEmpty()) {
             out.add(Hasil(label, "0 hasil", "query: $query", "low"))
