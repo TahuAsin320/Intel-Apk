@@ -110,6 +110,7 @@ cat > app/src/main/java/com/tahuasin/nomorintel/MainActivity.kt <<'EOF'
 package com.tahuasin.nomorintel
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -128,7 +129,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -137,6 +146,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,6 +166,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.InputStream
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
@@ -177,6 +188,8 @@ val AccentBlue = Color(0xFF3B82F6)
 val AccentPurple = Color(0xFF8B5CF6)
 val AccentGreen = Color(0xFF22C55E)
 val AccentAmber = Color(0xFFF59E0B)
+
+data class Hasil(val platform: String, val title: String, val detail: String, val level: String)
 
 @Composable
 fun App() {
@@ -288,37 +301,38 @@ fun App() {
                                 .background(Brush.horizontalGradient(listOf(AccentBlue, AccentPurple))))
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(if (busy) statusText.ifBlank { "Menyiapkan…" }
-                             else "Estimasi akurasi: $skor%",
+                        Text(if (busy) statusText.ifBlank { "Menyiapkan…" } else "Estimasi akurasi: $skor%",
                             color = TextSub, fontSize = 12.sp)
                     }
 
                     Spacer(Modifier.height(16.dp))
                     PressableButton(nomor.isNotBlank() && !busy) {
-                        if (busy) return@PressableButton
-                        busy = true
-                        progress = 0
-                        statusText = "Menyiapkan…"
-                        hasil = emptyList()
-                        scope.launch {
-                            val cached = loadCache(prefs, nomor, nama, kota, username, email)
-                            if (cached != null) {
-                                hasil = cached
-                                busy = false
-                                progress = 100
-                                statusText = "Dari cache (<24 jam)"
-                                return@launch
-                            }
-                            val res = withContext(Dispatchers.IO) {
-                                lookupAll(prefs, nomor, nama, kota, username, email) { p, s ->
-                                    progress = p; statusText = s
+                        if (!busy && nomor.isNotBlank()) {
+                            busy = true
+                            progress = 0
+                            statusText = "Menyiapkan…"
+                            hasil = emptyList()
+                            scope.launch {
+                                val cached = loadCache(prefs, nomor, nama, kota, username, email)
+                                if (cached != null) {
+                                    hasil = cached
+                                    busy = false
+                                    progress = 100
+                                    statusText = "Dari cache (<24 jam)"
+                                } else {
+                                    val res = withContext(Dispatchers.IO) {
+                                        lookupAll(nomor, nama, kota, username, email) { p, s ->
+                                            progress = p
+                                            statusText = s
+                                        }
+                                    }
+                                    saveCache(prefs, nomor, nama, kota, username, email, res)
+                                    hasil = res
+                                    busy = false
+                                    progress = 100
+                                    statusText = "Selesai · ${res.size} temuan"
                                 }
                             }
-                            saveCache(prefs, nomor, nama, kota, username, email, res)
-                            hasil = res
-                            busy = false
-                            progress = 100
-                            statusText = "Selesai · ${res.size} temuan"
                         }
                     } {
                         Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
@@ -345,11 +359,11 @@ fun App() {
                         Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(10.dp))
                         PressableButton(true) {
-                            prefs.edit().remove("cache_index").apply()
+                            prefs.edit().clear().apply()
                             statusText = "Cache dibersihkan"
                         } { Text("HAPUS CACHE", color = Color.White, fontWeight = FontWeight.Bold) }
                         Spacer(Modifier.height(10.dp))
-                        Text("Scan Google berjalan 3 menit total (10 query, 1 query tiap ~18 detik) dengan cookie jar supaya tidak kena CAPTCHA. Hasil scan disimpan 24 jam — scan ulang nomor sama langsung dari cache.",
+                        Text("Scan Google berjalan 3 menit total (query disebar merata + cookie jar). Hasil disimpan 24 jam — scan ulang nomor sama langsung dari cache.",
                             color = TextSub, fontSize = 12.sp)
                     }
                 }
@@ -361,11 +375,11 @@ fun App() {
                         Text("NomorIntel v2.1", color = TextWhite, fontWeight = FontWeight.SemiBold)
                         Text("OSINT toolkit — 50+ platform.", color = TextSub, fontSize = 12.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.", color = TextDim, fontSize = 12.sp)
+                        Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.",
+                            color = TextDim, fontSize = 12.sp)
                     }
                 }
             }
-
             BottomNavBar(tab) { tab = it }
         }
     }
@@ -383,7 +397,7 @@ fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun GlassField(value: String, onChange: (String) -> Unit, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+fun GlassField(value: String, onChange: (String) -> Unit, label: String, icon: ImageVector) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label, color = TextSub, fontSize = 12.sp) },
@@ -470,7 +484,7 @@ fun BottomNavBar(tab: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, onClick: () -> Unit) {
+fun NavItem(label: String, icon: ImageVector, active: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(100), label = "nav")
@@ -485,8 +499,6 @@ fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector
         Text(label, color = if (active) AccentBlue else TextSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
-
-data class Hasil(val platform: String, val title: String, val detail: String, val level: String)
 
 fun bacaExif(ctx: Context, uri: Uri): String {
     return try {
@@ -503,12 +515,10 @@ class MemCookieJar : CookieJar {
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         cookies.forEach { c -> store.removeAll { it.name == c.name && it.domain == c.domain }; store.add(c) }
     }
-    override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        store.filter { it.matches(url) }
+    override fun loadForRequest(url: HttpUrl): List<Cookie> = store.filter { it.matches(url) }
 }
 
 suspend fun lookupAll(
-    prefs: android.content.SharedPreferences,
     nomor: String, nama: String, kota: String, username: String, email: String,
     onProgress: (Int, String) -> Unit
 ): List<Hasil> = coroutineScope {
@@ -524,78 +534,64 @@ suspend fun lookupAll(
 
     val out = mutableListOf<Hasil>()
 
-    // ---- Fast tasks (non-Google) ----
-    val fast = listOf(
-        suspend {
-            val r = tryGet(client, "https://wa.me/$intl")
-            val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
-            out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", "wa.me/$intl", if (ok) "high" else "low"))
-        },
-        suspend {
-            val r = tryGet(client, "https://t.me/+$intl")
-            val title = Regex("og:title\" content=\"([^\"]+)").find(r?.second ?: "")?.groupValues?.get(1)
-            val hasAcc = title != null && !title.contains("Telegram", true) && !title.contains("Join", true)
-            out.add(Hasil("TG", if (hasAcc) title ?: "akun" else "tidak ditemukan", "t.me/+$intl", if (hasAcc) "high" else "low"))
-        },
-        suspend {
-            val r = tryGet(client, "https://line.me/ti/p/~$intl")
-            val ok = r?.first == true && !r.second.contains("not found", true)
-            out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", "line.me", if (ok) "mid" else "low"))
-        },
-        suspend {
-            val op = when {
-                intl.startsWith("62811") || intl.startsWith("62812") || intl.startsWith("62813") ||
-                intl.startsWith("62821") || intl.startsWith("62822") || intl.startsWith("62823") ||
-                intl.startsWith("62851") || intl.startsWith("62852") || intl.startsWith("62853") -> "Telkomsel"
-                intl.startsWith("62814") || intl.startsWith("62815") || intl.startsWith("62816") ||
-                intl.startsWith("62855") || intl.startsWith("62856") || intl.startsWith("62857") ||
-                intl.startsWith("62858") -> "Indosat"
-                intl.startsWith("62817") || intl.startsWith("62818") || intl.startsWith("62819") ||
-                intl.startsWith("62859") || intl.startsWith("62877") || intl.startsWith("62878") -> "XL"
-                intl.startsWith("62838") || intl.startsWith("62833") -> "Axis"
-                intl.startsWith("62895") || intl.startsWith("62896") || intl.startsWith("62897") ||
-                intl.startsWith("62898") || intl.startsWith("62899") -> "Tri"
-                intl.startsWith("62881") || intl.startsWith("62882") || intl.startsWith("62883") ||
-                intl.startsWith("62884") || intl.startsWith("62885") || intl.startsWith("62886") ||
-                intl.startsWith("62887") || intl.startsWith("62888") || intl.startsWith("62889") -> "Smartfren"
-                else -> "operator ?"
-            }
-            out.add(Hasil("CARRIER", op, "prefix $intl", "mid"))
-        }
+    // fast tasks
+    val fast: List<suspend () -> Unit> = listOf(
+        { val r = tryGet(client, "https://wa.me/$intl")
+          val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
+          out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", "wa.me/$intl", if (ok) "high" else "low")) },
+        { val r = tryGet(client, "https://t.me/+$intl")
+          val title = Regex("og:title\" content=\"([^\"]+)").find(r?.second ?: "")?.groupValues?.get(1)
+          val hasAcc = title != null && !title.contains("Telegram", true) && !title.contains("Join", true)
+          out.add(Hasil("TG", if (hasAcc) title ?: "akun" else "tidak ditemukan", "t.me/+$intl", if (hasAcc) "high" else "low")) },
+        { val r = tryGet(client, "https://line.me/ti/p/~$intl")
+          val ok = r?.first == true && !r.second.contains("not found", true)
+          out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", "line.me", if (ok) "mid" else "low")) },
+        { val op = when {
+            intl.startsWith("62811") || intl.startsWith("62812") || intl.startsWith("62813") -> "Telkomsel"
+            intl.startsWith("62821") || intl.startsWith("62822") || intl.startsWith("62823") -> "Telkomsel"
+            intl.startsWith("62851") || intl.startsWith("62852") || intl.startsWith("62853") -> "Telkomsel"
+            intl.startsWith("62814") || intl.startsWith("62815") || intl.startsWith("62816") -> "Indosat"
+            intl.startsWith("62855") || intl.startsWith("62856") || intl.startsWith("62857") -> "Indosat"
+            intl.startsWith("62817") || intl.startsWith("62818") || intl.startsWith("62819") -> "XL"
+            intl.startsWith("62859") || intl.startsWith("62877") || intl.startsWith("62878") -> "XL"
+            intl.startsWith("62838") || intl.startsWith("62833") -> "Axis"
+            intl.startsWith("62895") || intl.startsWith("62896") || intl.startsWith("62897") -> "Tri"
+            intl.startsWith("62898") || intl.startsWith("62899") -> "Tri"
+            intl.startsWith("62881") || intl.startsWith("62882") || intl.startsWith("62883") -> "Smartfren"
+            intl.startsWith("62884") || intl.startsWith("62885") || intl.startsWith("62886") -> "Smartfren"
+            intl.startsWith("62887") || intl.startsWith("62888") || intl.startsWith("62889") -> "Smartfren"
+            else -> "operator ?" }
+          out.add(Hasil("CARRIER", op, "prefix $intl", "mid")) }
     )
     fast.map { async { it() } }.awaitAll()
     onProgress(8, "Fast checks selesai · memulai Google (3 menit)")
 
-    // ---- Google sequential (10 query dalam 180 detik) ----
-    val queries = mutableListOf<Pair<String, String>>()
-    queries += "\"$intl\"" to "Google: nomor"
+    val queries: MutableList<Pair<String, String>> = mutableListOf()
+    queries.add("\"$intl\"" to "Google: nomor")
     if (nama.isNotBlank()) {
-        queries += "\"$intl\" \"$nama\"" to "Google: nomor+nama"
-        queries += "\"$nama\" \"$kota\"" to "Google: nama+kota"
-        queries += "site:instagram.com \"$nama\"" to "Instagram"
-        queries += "site:tiktok.com \"$nama\"" to "TikTok"
-        queries += "site:facebook.com \"$nama\"" to "Facebook"
-        queries += "site:youtube.com \"$nama\"" to "YouTube"
+        queries.add("\"$intl\" \"$nama\"" to "Google: nomor+nama")
+        queries.add("\"$nama\" \"$kota\"" to "Google: nama+kota")
+        queries.add("site:instagram.com \"$nama\"" to "Instagram")
+        queries.add("site:tiktok.com \"$nama\"" to "TikTok")
+        queries.add("site:facebook.com \"$nama\"" to "Facebook")
+        queries.add("site:youtube.com \"$nama\"" to "YouTube")
     }
     if (username.isNotBlank()) {
-        queries += "\"$username\"" to "Google: username"
-        queries += "site:github.com \"$username\"" to "GitHub"
-        queries += "site:reddit.com \"$username\"" to "Reddit"
+        queries.add("\"$username\"" to "Google: username")
+        queries.add("site:github.com \"$username\"" to "GitHub")
+        queries.add("site:reddit.com \"$username\"" to "Reddit")
     }
-    if (email.isNotBlank()) queries += "\"$email\"" to "Google: email"
-    if (nomor.isNotBlank()) queries += "site:olx.co.id \"$intl\"" to "OLX"
-    if (nama.isNotBlank()) queries += "site:linkedin.com \"$nama\" \"$kota\"" to "LinkedIn"
+    if (email.isNotBlank()) queries.add("\"$email\"" to "Google: email")
+    if (nomor.isNotBlank()) queries.add("site:olx.co.id \"$intl\"" to "OLX")
+    if (nama.isNotBlank()) queries.add("site:linkedin.com \"$nama\" \"$kota\"" to "LinkedIn")
 
     val total = queries.size
     val budgetMs = 180_000L
-    val perQueryMs = if (total > 0) budgetMs / total else 0
+    val perQueryMs = if (total > 0) budgetMs / total else 0L
 
     for ((idx, q) in queries.withIndex()) {
         val label = q.second
         val query = q.first
-        val startMs = System.currentTimeMillis()
-        val remainingTotal = budgetMs - (System.currentTimeMillis() - (startMs - idx * perQueryMs))
-        val leftForThis = (perQueryMs - (System.currentTimeMillis() - startMs)).coerceAtLeast(0)
         val secLeft = ((budgetMs - idx * perQueryMs) / 1000).toInt().coerceAtLeast(0)
         onProgress((8 + ((idx.toFloat() / total) * 92)).toInt(),
             "Google ${idx + 1}/$total · $label · sisa ${secLeft / 60}m${secLeft % 60}s")
@@ -604,17 +600,9 @@ suspend fun lookupAll(
         if (fetched.isEmpty()) {
             out.add(Hasil(label, "0 hasil", "query: $query", "low"))
         } else {
-            fetched.forEach { (t, l) ->
-                out.add(Hasil(label, t, l.ifBlank { query }, "mid"))
-            }
+            fetched.forEach { (t, l) -> out.add(Hasil(label, t, l.ifBlank { query }, "mid")) }
         }
-
-        if (idx < total - 1) {
-            val targetNext = (idx + 1) * perQueryMs
-            val elapsed = System.currentTimeMillis() - startMs + idx * perQueryMs
-            val wait = (targetNext - elapsed).coerceAtLeast(2_000L)
-            delay(wait)
-        }
+        if (idx < total - 1) delay(perQueryMs)
     }
 
     val seen = mutableSetOf<String>()
@@ -624,7 +612,7 @@ suspend fun lookupAll(
 
 fun googleQuery(client: OkHttpClient, query: String): List<Pair<String, String>> {
     return try {
-        val q = java.net.URLEncoder.encode(query, "UTF-8")
+        val q = URLEncoder.encode(query, "UTF-8")
         val url = "https://www.google.com/search?q=$q&hl=id&gl=id&num=5&pws=0"
         val req = Request.Builder().url(url)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
@@ -657,7 +645,7 @@ fun tryGet(client: OkHttpClient, url: String): Pair<Boolean, String>? {
 fun cacheKey(n: String, nm: String, k: String, u: String, e: String): String =
     "${n.trim()}|${nm.trim()}|${k.trim()}|${u.trim()}|${e.trim()}".hashCode().toString()
 
-fun loadCache(p: android.content.SharedPreferences, n: String, nm: String, k: String, u: String, e: String): List<Hasil>? {
+fun loadCache(p: SharedPreferences, n: String, nm: String, k: String, u: String, e: String): List<Hasil>? {
     val key = "c_" + cacheKey(n, nm, k, u, e)
     val raw = p.getString(key, null) ?: return null
     val ts = p.getLong(key + "_ts", 0L)
@@ -668,7 +656,7 @@ fun loadCache(p: android.content.SharedPreferences, n: String, nm: String, k: St
     }
 }
 
-fun saveCache(p: android.content.SharedPreferences, n: String, nm: String, k: String, u: String, e: String, list: List<Hasil>) {
+fun saveCache(p: SharedPreferences, n: String, nm: String, k: String, u: String, e: String, list: List<Hasil>) {
     val key = "c_" + cacheKey(n, nm, k, u, e)
     val raw = list.joinToString("\n") { "${it.platform}\t${it.title.replace("\t", " ")}\t${it.detail.replace("\t", " ")}\t${it.level}" }
     p.edit().putString(key, raw).putLong(key + "_ts", System.currentTimeMillis()).apply()
