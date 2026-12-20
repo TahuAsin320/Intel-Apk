@@ -21,7 +21,6 @@ jobs:
         run: |
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          ls "$ANDROID_SDK_ROOT" || true
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
       - name: Generate Android project
@@ -29,9 +28,9 @@ jobs:
           chmod +x scripts/generate.sh
           bash scripts/generate.sh
 
-      - name: Grant execute permission for gradlew
+      - name: Set up Gradle wrapper 8.9
         run: |
-          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.7; fi
+          gradle wrapper --gradle-version 8.9
           chmod +x gradlew
 
       - name: Build debug APK
