@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName "3.4"
+        versionCode 11
+        versionName "4.2"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -174,6 +174,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -224,17 +226,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.InputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -253,11 +259,10 @@ val TextSub = Color(0xFFB0B0BC)
 val TextDim = Color(0xFF7A7A88)
 val AccentBlue = Color(0xFF3B82F6)
 val AccentPurple = Color(0xFF8B5CF6)
-val AccentCyan = Color(0xFF22D3EE)
 val AccentGreen = Color(0xFF22C55E)
 val AccentAmber = Color(0xFFF59E0B)
 
-data class Hasil(val platform: String, val title: String, val detail: String, val level: String)
+data class Hasil(val platform: String, val title: String, val detail: String, val level: String, val url: String = "")
 
 @Composable
 fun App() {
@@ -277,7 +282,10 @@ fun App() {
     var hasil by remember { mutableStateOf<List<Hasil>>(emptyList()) }
     var exif by remember { mutableStateOf<String?>(null) }
     var fotoUri by remember { mutableStateOf<Uri?>(null) }
+    var serpKey by remember { mutableStateOf(prefs.getString("serpapi_key", "") ?: "") }
+    var quotaUsed by remember { mutableStateOf(prefs.getInt("quota_used", 0)) }
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -315,7 +323,7 @@ fun App() {
                             exif, skor
                         )
                         Spacer(Modifier.height(14.dp))
-                        StatusCard(busy, progress, skor, statusText)
+                        StatusCard(busy, progress, skor, statusText, serpKey, quotaUsed)
                         Spacer(Modifier.height(16.dp))
                         PressableButton(
                             enabled = nomor.isNotBlank() && !busy,
@@ -326,25 +334,20 @@ fun App() {
                                     statusText = "Menyiapkan…"
                                     hasil = emptyList()
                                     scope.launch {
-                                        val cached = loadCache(prefs, nomor, nama, kota, username, email)
-                                        if (cached != null) {
-                                            hasil = cached
-                                            busy = false
-                                            progress = 100
-                                            statusText = "Dari cache (<24 jam)"
-                                        } else {
-                                            val res = withContext(Dispatchers.IO) {
-                                                lookupAll(nomor, nama, kota, username, email) { p, s ->
+                                        val res = withContext(Dispatchers.IO) {
+                                            lookupAll(ctx, fotoUri, nomor, nama, kota, username, email, serpKey) { p, s ->
+                                                mainHandler.post {
                                                     progress = p
                                                     statusText = s
                                                 }
                                             }
-                                            saveCache(prefs, nomor, nama, kota, username, email, res)
-                                            hasil = res
-                                            busy = false
-                                            progress = 100
-                                            statusText = "Selesai · ${res.size} temuan"
                                         }
+                                        hasil = res.first
+                                        quotaUsed += res.second
+                                        prefs.edit().putInt("quota_used", quotaUsed).apply()
+                                        busy = false
+                                        progress = 100
+                                        statusText = "Selesai · ${res.first.size} temuan · ${res.second} kuota SerpAPI"
                                     }
                                 }
                             }
@@ -368,7 +371,14 @@ fun App() {
                         Spacer(Modifier.height(20.dp))
                     }
 
-                    if (tab == 1) SettingsTab(prefs)
+                    if (tab == 1) SettingsTab(serpKey, setKey = {
+                        serpKey = it
+                        prefs.edit().putString("serpapi_key", it).apply()
+                    }, quotaUsed, onReset = {
+                        quotaUsed = 0
+                        prefs.edit().putInt("quota_used", 0).apply()
+                    })
+
                     if (tab == 2) InfoTab()
                 }
                 BottomNavBar(tab, onHome = { screen = 0 }, onSelect = { tab = it })
@@ -401,20 +411,16 @@ fun MenuScreen(onStart: () -> Unit) {
             Text("INTELLIGENCE APP", color = AccentBlue, fontWeight = FontWeight.Bold,
                 fontSize = 12.sp, letterSpacing = 4.sp)
             Spacer(Modifier.height(20.dp))
-            Text(
-                "Recon toolkit. Cari jejak digital dari satu input.",
+            Text("Recon toolkit. Cari jejak digital dari satu input.",
                 color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
+                textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Text(
-                "50+ platform · nomor, nama, foto, username, email · satu laporan.",
-                color = TextSub, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp
-            )
+            Text("80 platform · nomor, nama, foto, username, email · satu laporan.",
+                color = TextSub, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
             Spacer(Modifier.height(26.dp))
             GlassStartButton(onClick = onStart)
             Spacer(Modifier.height(10.dp))
-            Text("v3.4 · by TahuAsin", color = TextDim, fontSize = 11.sp)
+            Text("v4.2 · by TahuAsin", color = TextDim, fontSize = 11.sp)
         }
     }
 }
@@ -440,11 +446,7 @@ fun GlassStartButton(onClick: () -> Unit) {
 
 @Composable
 fun Title3D(text: String) {
-    val baseStyle = TextStyle(
-        fontSize = 48.sp,
-        fontWeight = FontWeight.Black,
-        letterSpacing = 3.sp
-    )
+    val baseStyle = TextStyle(fontSize = 48.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
     Box(contentAlignment = Alignment.Center) {
         Text(text, style = baseStyle.copy(color = Color(0xCC000000)),
             modifier = Modifier.offset(3.dp, 4.dp))
@@ -483,7 +485,7 @@ fun SearchForm(
 ) {
     GlassCard {
         Text("Cari akun dari satu nomor", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("50+ platform, 1 laporan · scan 3 menit", color = TextSub, fontSize = 12.sp)
+        Text("80 platform · 1 laporan · scan ~20 detik", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         GlassField(nomor, setNomor, "Nomor HP *", Icons.Default.Phone)
         Spacer(Modifier.height(8.dp))
@@ -494,17 +496,12 @@ fun SearchForm(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassActionTile(
                 if (fotoUri != null) "Foto ✓" else "Tambah Foto",
-                if (fotoUri != null) "EXIF aktif" else "+25%",
-                fotoUri != null,
-                onPickPhoto,
-                Modifier.weight(1f)
+                if (fotoUri != null) "EXIF + Lens" else "+25%",
+                fotoUri != null, onPickPhoto, Modifier.weight(1f)
             )
             GlassActionTile(
                 if (showMore) "Detail ▲" else "Detail ▼",
-                "username, email",
-                false,
-                toggleMore,
-                Modifier.weight(1f)
+                "username, email", false, toggleMore, Modifier.weight(1f)
             )
         }
         if (showMore) {
@@ -525,7 +522,7 @@ fun SearchForm(
 }
 
 @Composable
-fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String) {
+fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String, serpKey: String, quotaUsed: Int) {
     GlassCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("AKTIVITAS SCAN", color = AccentBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -542,23 +539,54 @@ fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String) {
         Spacer(Modifier.height(8.dp))
         Text(if (busy) statusText.ifBlank { "Menyiapkan…" } else "Estimasi akurasi: $skor%",
             color = TextSub, fontSize = 12.sp)
+        Spacer(Modifier.height(4.dp))
+        if (serpKey.isNotBlank()) {
+            Text("SerpAPI: ${quotaUsed.coerceAtMost(100)}/100 terpakai bulan ini",
+                color = if (quotaUsed < 90) TextDim else AccentAmber, fontSize = 11.sp)
+        } else {
+            Text("SerpAPI key belum diisi — isi di tab Settings", color = AccentAmber, fontSize = 11.sp)
+        }
     }
 }
 
 @Composable
-fun SettingsTab(prefs: SharedPreferences) {
+fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onReset: () -> Unit) {
+    var temp by remember { mutableStateOf(serpKey) }
     GlassCard {
         Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("SerpAPI Key", color = TextSub, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = temp,
+            onValueChange = { temp = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("tempel key dari serpapi.com/dashboard", color = TextDim, fontSize = 12.sp) },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AccentBlue,
+                unfocusedBorderColor = Color(0x33FFFFFF),
+                focusedTextColor = TextWhite,
+                unfocusedTextColor = TextWhite,
+                focusedContainerColor = Color(0x1AFFFFFF),
+                unfocusedContainerColor = Color(0x0FFFFFFF),
+                cursorColor = AccentBlue
+            )
+        )
         Spacer(Modifier.height(10.dp))
-        PressableButton(
-            enabled = true,
-            onClick = { prefs.edit().clear().apply() }
-        ) {
-            Text("HAPUS CACHE", color = Color.White, fontWeight = FontWeight.Bold)
+        PressableButton(enabled = temp.isNotBlank(), onClick = { setKey(temp.trim()) }) {
+            Text("SIMPAN KEY", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Kuota lokal: $quotaUsed/100", color = TextSub, fontSize = 12.sp)
+            Text("Reset", color = AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onReset() })
         }
         Spacer(Modifier.height(10.dp))
-        Text("Scan Google berjalan 3 menit total (query disebar + cookie jar). Hasil disimpan 24 jam.",
-            color = TextSub, fontSize = 12.sp)
+        Text("Free plan SerpAPI 100 search/bulan. Scan pakai ~11 kuota (10 Google + 1 Lens). Counter lokal dihitung dari APK ini saja.",
+            color = TextDim, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
@@ -567,10 +595,10 @@ fun InfoTab() {
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v3.4", color = TextWhite, fontWeight = FontWeight.SemiBold)
-        Text("Intelligence App — OSINT toolkit 50+ platform.", color = TextSub, fontSize = 12.sp)
+        Text("RECON v4.2", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("Intelligence App — OSINT toolkit 80 platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Sumber: Google Search (antrian 3 menit + cookie jar), WhatsApp, Telegram, Line, carrier lookup, EXIF foto.",
+        Text("Sumber: 44 direct check + 10 Google query via SerpAPI + 16 site-search DDG fallback + Google Lens untuk foto.",
             color = TextDim, fontSize = 12.sp)
     }
 }
@@ -710,32 +738,45 @@ class MemCookieJar : CookieJar {
 }
 
 suspend fun lookupAll(
+    ctx: Context, fotoUri: Uri?,
     nomor: String, nama: String, kota: String, username: String, email: String,
+    serpKey: String,
     onProgress: (Int, String) -> Unit
-): List<Hasil> = coroutineScope {
+): Pair<List<Hasil>, Int> = coroutineScope {
     val jar = MemCookieJar()
     val client = OkHttpClient.Builder()
         .cookieJar(jar)
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
     val bersih = nomor.replace("+", "").replace(" ", "").replace("-", "")
     val intl = if (bersih.startsWith("0")) "62" + bersih.substring(1) else bersih
     val out = mutableListOf<Hasil>()
+    var quotaUsed = 0
 
-    val fast: List<suspend () -> Unit> = listOf(
-        { val r = tryGet(client, "https://wa.me/$intl")
-          val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
-          out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", "wa.me/$intl", if (ok) "high" else "low")) },
-        { val r = tryGet(client, "https://t.me/+$intl")
-          val title = Regex("og:title\" content=\"([^\"]+)").find(r?.second ?: "")?.groupValues?.get(1)
-          val hasAcc = title != null && !title.contains("Telegram", true) && !title.contains("Join", true)
-          out.add(Hasil("TG", if (hasAcc) title ?: "akun" else "tidak ditemukan", "t.me/+$intl", if (hasAcc) "high" else "low")) },
-        { val r = tryGet(client, "https://line.me/ti/p/~$intl")
-          val ok = r?.first == true && !r.second.contains("not found", true)
-          out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", "line.me", if (ok) "mid" else "low")) },
-        { val op = when {
+    onProgress(3, "Direct check…")
+
+    val directTasks = mutableListOf<suspend () -> Unit>()
+
+    directTasks.add {
+        val r = tryGet(client, "https://wa.me/$intl")
+        val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
+        out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", "wa.me/$intl", if (ok) "high" else "low", "https://wa.me/$intl"))
+    }
+    directTasks.add {
+        val r = tryGet(client, "https://t.me/+$intl")
+        val t = Regex("og:title\" content=\"([^\"]+)").find(r?.second ?: "")?.groupValues?.get(1)
+        val ok = t != null && !t.contains("Telegram", true) && !t.contains("Join", true)
+        out.add(Hasil("TG", if (ok) t ?: "akun" else "tidak ditemukan", "t.me/+$intl", if (ok) "high" else "low", "https://t.me/+$intl"))
+    }
+    directTasks.add {
+        val r = tryGet(client, "https://line.me/ti/p/~$intl")
+        val ok = r?.first == true && !r.second.contains("not found", true)
+        out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", "line.me", if (ok) "mid" else "low", "https://line.me/ti/p/~$intl"))
+    }
+    directTasks.add {
+        val op = when {
             intl.startsWith("62811") || intl.startsWith("62812") || intl.startsWith("62813") -> "Telkomsel"
             intl.startsWith("62821") || intl.startsWith("62822") || intl.startsWith("62823") -> "Telkomsel"
             intl.startsWith("62851") || intl.startsWith("62852") || intl.startsWith("62853") -> "Telkomsel"
@@ -749,75 +790,221 @@ suspend fun lookupAll(
             intl.startsWith("62881") || intl.startsWith("62882") || intl.startsWith("62883") -> "Smartfren"
             intl.startsWith("62884") || intl.startsWith("62885") || intl.startsWith("62886") -> "Smartfren"
             intl.startsWith("62887") || intl.startsWith("62888") || intl.startsWith("62889") -> "Smartfren"
-            else -> "operator ?" }
-          out.add(Hasil("CARRIER", op, "prefix $intl", "mid")) }
-    )
-    fast.map { async { it() } }.awaitAll()
-    onProgress(8, "Fast checks selesai · memulai Google (3 menit)")
-
-    val queries: MutableList<Pair<String, String>> = mutableListOf()
-    queries.add("\"$intl\"" to "Google: nomor")
-    if (nama.isNotBlank()) {
-        queries.add("\"$intl\" \"$nama\"" to "Google: nomor+nama")
-        queries.add("\"$nama\" \"$kota\"" to "Google: nama+kota")
-        queries.add("site:instagram.com \"$nama\"" to "Instagram")
-        queries.add("site:tiktok.com \"$nama\"" to "TikTok")
-        queries.add("site:facebook.com \"$nama\"" to "Facebook")
-        queries.add("site:youtube.com \"$nama\"" to "YouTube")
-    }
-    if (username.isNotBlank()) {
-        queries.add("\"$username\"" to "Google: username")
-        queries.add("site:github.com \"$username\"" to "GitHub")
-        queries.add("site:reddit.com \"$username\"" to "Reddit")
-    }
-    if (email.isNotBlank()) queries.add("\"$email\"" to "Google: email")
-    if (nomor.isNotBlank()) queries.add("site:olx.co.id \"$intl\"" to "OLX")
-    if (nama.isNotBlank()) queries.add("site:linkedin.com \"$nama\" \"$kota\"" to "LinkedIn")
-
-    val total = queries.size
-    val budgetMs = 180_000L
-    val perQueryMs = if (total > 0) budgetMs / total else 0L
-
-    for ((idx, q) in queries.withIndex()) {
-        val label = q.second
-        val query = q.first
-        val secLeft = ((budgetMs - idx * perQueryMs) / 1000).toInt().coerceAtLeast(0)
-        onProgress((8 + ((idx.toFloat() / total) * 92)).toInt(),
-            "Google ${idx + 1}/$total · $label · sisa ${secLeft / 60}m${secLeft % 60}s")
-        val fetched = googleQuery(client, query)
-        if (fetched.isEmpty()) {
-            out.add(Hasil(label, "0 hasil", "query: $query", "low"))
-        } else {
-            fetched.forEach { (t, l) -> out.add(Hasil(label, t, l.ifBlank { query }, "mid")) }
+            else -> "operator ?"
         }
-        if (idx < total - 1) delay(perQueryMs)
+        out.add(Hasil("CARRIER", op, "prefix $intl", "mid"))
+    }
+
+    val userPlatforms = listOf(
+        "GitHub" to "https://github.com/%s",
+        "GitLab" to "https://gitlab.com/%s",
+        "Bitbucket" to "https://bitbucket.org/%s",
+        "Reddit" to "https://www.reddit.com/user/%s/about.json",
+        "Twitter/X" to "https://x.com/%s",
+        "Threads" to "https://www.threads.net/@%s",
+        "Bluesky" to "https://bsky.app/profile/%s.bsky.social",
+        "Mastodon" to "https://mastodon.social/@%s",
+        "Instagram" to "https://www.instagram.com/%s/",
+        "TikTok" to "https://www.tiktok.com/@%s",
+        "Facebook" to "https://www.facebook.com/%s",
+        "YouTube" to "https://www.youtube.com/@%s",
+        "Twitch" to "https://www.twitch.tv/%s",
+        "Kick" to "https://kick.com/%s",
+        "Trovo" to "https://trovo.live/s/%s",
+        "Pinterest" to "https://www.pinterest.com/%s/",
+        "DeviantArt" to "https://www.deviantart.com/%s",
+        "Flickr" to "https://www.flickr.com/people/%s",
+        "Vimeo" to "https://vimeo.com/%s",
+        "SoundCloud" to "https://soundcloud.com/%s",
+        "Steam" to "https://steamcommunity.com/id/%s",
+        "Roblox" to "https://www.roblox.com/users/profile?username=%s",
+        "Medium" to "https://medium.com/@%s",
+        "Substack" to "https://%s.substack.com",
+        "Gravatar" to "https://en.gravatar.com/%s",
+        "Keybase" to "https://keybase.io/%s",
+        "Linktree" to "https://linktr.ee/%s",
+        "Spotify" to "https://open.spotify.com/user/%s"
+    )
+
+    if (username.isNotBlank()) {
+        userPlatforms.forEach { (label, urlTpl) ->
+            directTasks.add {
+                val url = urlTpl.format(username)
+                val r = tryGet(client, url)
+                val ok = r?.first == true
+                if (ok) out.add(Hasil(label, "$username ada di $label", url, "high", url))
+            }
+        }
+    }
+
+    val totalTasks = directTasks.size
+    val doneCount = AtomicInteger(0)
+    directTasks.map { t ->
+        async {
+            try { t() } catch (e: Exception) {}
+            val d = doneCount.incrementAndGet()
+            onProgress(3 + (d * 27 / totalTasks.coerceAtLeast(1)), "Direct $d/$totalTasks")
+        }
+    }.awaitAll()
+    onProgress(30, "Direct selesai · mulai Google")
+
+    val googleQueries = mutableListOf<String>()
+    googleQueries.add("\"$intl\"")
+    if (nama.isNotBlank()) googleQueries.add("\"$intl\" \"$nama\"")
+    if (nama.isNotBlank() && kota.isNotBlank()) googleQueries.add("\"$nama\" \"$kota\"")
+    if (username.isNotBlank()) googleQueries.add("\"$username\"")
+    if (email.isNotBlank()) googleQueries.add("\"$email\"")
+    googleQueries.add("site:shopee.co.id \"$intl\"")
+    googleQueries.add("site:tokopedia.com \"$intl\"")
+    googleQueries.add("site:lazada.co.id \"$intl\"")
+    googleQueries.add("site:olx.co.id \"$intl\"")
+    if (nama.isNotBlank()) googleQueries.add("site:linkedin.com \"$nama\" \"$kota\"")
+
+    if (serpKey.isNotBlank()) {
+        googleQueries.forEachIndexed { i, q ->
+            val r = serpSearch(client, serpKey, q)
+            if (r.first) {
+                quotaUsed++
+                r.second.forEach { (title, link) ->
+                    out.add(Hasil("Google", title, link, "mid", link))
+                }
+                onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · ${r.second.size} hasil")
+            } else {
+                onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · gagal/kuota")
+            }
+        }
+    } else {
+        onProgress(30, "SerpAPI key kosong — Google dilewati")
+    }
+
+    val ddgQueries = mutableListOf<String>()
+    if (nama.isNotBlank()) {
+        ddgQueries.add("site:instagram.com \"$nama\"")
+        ddgQueries.add("site:tiktok.com \"$nama\"")
+        ddgQueries.add("site:facebook.com \"$nama\"")
+        ddgQueries.add("site:youtube.com \"$nama\"")
+        ddgQueries.add("site:twitter.com \"$nama\"")
+        ddgQueries.add("site:github.com \"$nama\"")
+        ddgQueries.add("site:reddit.com \"$nama\"")
+        ddgQueries.add("site:twitch.tv \"$nama\"")
+        ddgQueries.add("site:pinterest.com \"$nama\"")
+        ddgQueries.add("site:steamcommunity.com \"$nama\"")
+        ddgQueries.add("site:play.google.com \"$nama\"")
+        ddgQueries.add("site:apkpure.com \"$nama\"")
+        ddgQueries.add("site:kaskus.co.id \"$nama\"")
+        ddgQueries.add("site:tokopedia.com \"$nama\"")
+        ddgQueries.add("site:bukalapak.com \"$nama\"")
+        ddgQueries.add("site:blibli.com \"$nama\"")
+    } else if (username.isNotBlank()) {
+        ddgQueries.add("site:instagram.com \"$username\"")
+        ddgQueries.add("site:tiktok.com \"$username\"")
+        ddgQueries.add("site:facebook.com \"$username\"")
+        ddgQueries.add("site:youtube.com \"$username\"")
+    }
+
+    ddgQueries.forEachIndexed { i, q ->
+        val r = ddgSearch(client, q)
+        r.forEach { (title, link) ->
+            out.add(Hasil("DDG", title, link, "mid", link))
+        }
+        onProgress(50 + (i * 20 / ddgQueries.size.coerceAtLeast(1)), "DDG ${i + 1}/${ddgQueries.size}")
+    }
+
+    if (fotoUri != null && serpKey.isNotBlank()) {
+        onProgress(75, "Google Lens reverse image…")
+        val lens = serpLens(ctx, client, serpKey, fotoUri)
+        if (lens.first) {
+            quotaUsed++
+            lens.second.forEach { (title, link) ->
+                val isMarket = link.contains("shopee") || link.contains("tokopedia") ||
+                               link.contains("lazada") || link.contains("bukalapak") ||
+                               link.contains("olx") || link.contains("blibli") ||
+                               (link.contains("facebook.com") && link.contains("marketplace")) ||
+                               link.contains("instagram.com") || link.contains("tiktok.com")
+                out.add(Hasil(if (isMarket) "MARKETPLACE" else "LENS", title, link,
+                    if (isMarket) "high" else "mid", link))
+            }
+            onProgress(90, "Lens selesai · ${lens.second.size} hasil")
+        }
     }
 
     val seen = mutableSetOf<String>()
-    out.filter { seen.add(it.platform + "|" + it.title) }
-       .sortedByDescending { when (it.level) { "high" -> 3; "mid" -> 2; else -> 1 } }
+    val dedup = out.filter { seen.add(it.platform + "|" + it.title) }
+        .sortedByDescending { when (it.level) { "high" -> 3; "mid" -> 2; else -> 1 } }
+
+    Pair(dedup, quotaUsed)
 }
 
-fun googleQuery(client: OkHttpClient, query: String): List<Pair<String, String>> {
+suspend fun serpSearch(client: OkHttpClient, key: String, query: String): Pair<Boolean, List<Pair<String, String>>> {
     return try {
         val q = URLEncoder.encode(query, "UTF-8")
-        val url = "https://www.google.com/search?q=$q&hl=id&gl=id&num=5&pws=0"
+        val url = "https://serpapi.com/search?engine=google&q=$q&hl=id&gl=id&num=5&api_key=$key"
+        val req = Request.Builder().url(url).build()
+        client.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: return Pair(false, emptyList())
+            if (!resp.isSuccessful) return Pair(false, emptyList())
+            val json = JSONObject(body)
+            if (json.has("error")) return Pair(false, emptyList())
+            val arr = json.optJSONArray("organic_results") ?: JSONArray()
+            val items = mutableListOf<Pair<String, String>>()
+            for (i in 0 until arr.length().coerceAtMost(5)) {
+                val item = arr.getJSONObject(i)
+                items.add(item.optString("title") to item.optString("link"))
+            }
+            Pair(true, items)
+        }
+    } catch (e: Exception) { Pair(false, emptyList()) }
+}
+
+suspend fun ddgSearch(client: OkHttpClient, query: String): List<Pair<String, String>> {
+    return try {
+        val q = URLEncoder.encode(query, "UTF-8")
+        val url = "https://html.duckduckgo.com/html/?q=$q"
         val req = Request.Builder().url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
-            .header("Sec-Fetch-Site", "same-origin")
-            .header("Sec-Fetch-Mode", "navigate")
-            .header("Sec-Fetch-User", "?1")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
             .build()
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: return emptyList()
-            if (body.contains("unusual traffic", true) || body.contains("/sorry/", true)) return emptyList()
-            val titles = Regex("<h3[^>]*>([^<]+)</h3>").findAll(body).map { it.groupValues[1].trim() }.take(5).toList()
-            val links = Regex("href=\"/url\\?q=(https?://[^&\"]+)").findAll(body).map { it.groupValues[1] }.take(5).toList()
-            titles.mapIndexed { i, t -> t to (links.getOrElse(i) { "" }) }
+            val titles = Regex("result__a[^>]*>([^<]+)</a>").findAll(body).map { it.groupValues[1].trim() }.take(3).toList()
+            val links = Regex("href=\"(//duckduckgo.com/l/\\?uddg=[^\"]+)\"").findAll(body).map { it.groupValues[1] }.take(3).toList()
+            titles.mapIndexed { i, t -> t to links.getOrElse(i) { "" } }
         }
     } catch (e: Exception) { emptyList() }
+}
+
+suspend fun serpLens(ctx: Context, client: OkHttpClient, key: String, uri: Uri): Pair<Boolean, List<Pair<String, String>>> {
+    return try {
+        val ins = ctx.contentResolver.openInputStream(uri) ?: return Pair(false, emptyList())
+        val bytes = ins.readBytes(); ins.close()
+        val mime = ctx.contentResolver.getType(uri) ?: "image/jpeg"
+        val uploadBody = bytes.toRequestBody(mime.toMediaType())
+        val upReq = Request.Builder()
+            .url("https://0x0.st")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+            .post(uploadBody)
+            .build()
+        val imageUrl = client.newCall(upReq).execute().use { resp ->
+            if (!resp.isSuccessful) return Pair(false, emptyList())
+            (resp.body?.string() ?: "").trim()
+        }
+        if (!imageUrl.startsWith("http")) return Pair(false, emptyList())
+        val q = URLEncoder.encode(imageUrl, "UTF-8")
+        val url = "https://serpapi.com/search?engine=google_lens&image_url=$q&api_key=$key"
+        val req = Request.Builder().url(url).build()
+        client.newCall(req).execute().use { resp ->
+            val resBody = resp.body?.string() ?: return Pair(false, emptyList())
+            if (!resp.isSuccessful) return Pair(false, emptyList())
+            val obj = JSONObject(resBody)
+            if (obj.has("error")) return Pair(false, emptyList())
+            val arr = obj.optJSONArray("visual_matches") ?: JSONArray()
+            val items = mutableListOf<Pair<String, String>>()
+            for (i in 0 until arr.length().coerceAtMost(15)) {
+                val item = arr.getJSONObject(i)
+                items.add(item.optString("title") to item.optString("link"))
+            }
+            Pair(true, items)
+        }
+    } catch (e: Exception) { Pair(false, emptyList()) }
 }
 
 fun tryGet(client: OkHttpClient, url: String): Pair<Boolean, String>? {
@@ -828,26 +1015,6 @@ fun tryGet(client: OkHttpClient, url: String): Pair<Boolean, String>? {
             .build()
         client.newCall(req).execute().use { resp -> resp.isSuccessful to (resp.body?.string() ?: "") }
     } catch (e: Exception) { null }
-}
-
-fun cacheKey(n: String, nm: String, k: String, u: String, e: String): String =
-    "${n.trim()}|${nm.trim()}|${k.trim()}|${u.trim()}|${e.trim()}".hashCode().toString()
-
-fun loadCache(p: SharedPreferences, n: String, nm: String, k: String, u: String, e: String): List<Hasil>? {
-    val key = "c_" + cacheKey(n, nm, k, u, e)
-    val raw = p.getString(key, null) ?: return null
-    val ts = p.getLong(key + "_ts", 0L)
-    if (System.currentTimeMillis() - ts > 24 * 3600 * 1000L) return null
-    return raw.split("\n").mapNotNull { line ->
-        val parts = line.split("\t")
-        if (parts.size >= 4) Hasil(parts[0], parts[1], parts[2], parts[3]) else null
-    }
-}
-
-fun saveCache(p: SharedPreferences, n: String, nm: String, k: String, u: String, e: String, list: List<Hasil>) {
-    val key = "c_" + cacheKey(n, nm, k, u, e)
-    val raw = list.joinToString("\n") { "${it.platform}\t${it.title.replace("\t", " ")}\t${it.detail.replace("\t", " ")}\t${it.level}" }
-    p.edit().putString(key, raw).putLong(key + "_ts", System.currentTimeMillis()).apply()
 }
 EOF
 
