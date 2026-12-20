@@ -17,7 +17,7 @@ EOF
 
 cat > build.gradle <<'EOF'
 plugins {
-    id 'com.android.application' version '8.7.0' apply false
+    id 'com.android.application' version '8.9.0' apply false
     id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
     id 'org.jetbrains.kotlin.plugin.compose' version '2.0.21' apply false
 }
@@ -118,9 +118,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -144,7 +142,6 @@ val CardWhite = Color(0xFFF5F5F2)
 val TextBlack = Color(0xFF111111)
 val TextGray = Color(0xFF666666)
 val Blue = Color(0xFF2563EB)
-val Purple = Color(0xFF7C3AED)
 
 @Composable
 fun App() {
@@ -228,7 +225,7 @@ fun App() {
                                 Text(k, color = TextGray, modifier = Modifier.weight(1f), fontSize = 13.sp)
                                 Text(v, color = TextBlack, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
-                            Divider(color = Color(0xFFDDDDDD))
+                            HorizontalDivider(color = Color(0xFFDDDDDD))
                         }
                     }
                 }
@@ -271,7 +268,6 @@ suspend fun lookupNomor(nomor: String): List<Pair<String, String>> {
         val m = Regex("og:title\" content=\"([^\"]+)").find(body)
         if (m != null) "akun ada: ${m.groupValues[1]}" else "tidak ada"
     }
-    cek("Google", "https://www.google.com/search?q=$internasional") { "diproses (lihat browser)" }
     cek("DuckDuckGo", "https://html.duckduckgo.com/html/?q=$internasional") { body ->
         val count = Regex("result__a").findAll(body).count()
         "$count hasil"
@@ -287,12 +283,8 @@ EOF
 
 cat > README.md <<'EOF'
 # NomorIntel
-
 APK OSINT untuk cari akun dari satu nomor HP.
-Build otomatis lewat GitHub Actions → tab Actions → download artifact `nomorintel-debug` → install APK.
-
-Fitur saat ini: cek WhatsApp, Telegram, Google, DuckDuckGo, Yandex.
-Skor akurasi naik sesuai field yang diisi (Nomor 20%, Nama 30%, Kota 5%).
+Build otomatis lewat GitHub Actions.
 EOF
 
 echo "Project generated."
