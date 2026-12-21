@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+ #!/usr/bin/env bash
 set -euo pipefail
 
 mkdir -p app/src/main/java/com/tahuasin/recon \
@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 14
-        versionName "4.5"
+        versionCode 17
+        versionName "4.8"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -171,6 +171,7 @@ cat > app/src/main/java/com/tahuasin/recon/MainActivity.kt <<'EOF'
 package com.tahuasin.recon
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
@@ -236,6 +237,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -320,9 +322,10 @@ fun App() {
                                 progress = 0
                                 statusText = "Menyiapkan…"
                                 hasil = emptyList()
+                                val keySnapshot = serpKey
                                 scope.launch {
                                     val res = withContext(Dispatchers.IO) {
-                                        lookupAll(ctx, fotoUri, nomor, nama, kota, username, email, serpKey) { p, s ->
+                                        lookupAll(ctx, fotoUri, nomor, nama, kota, username, email, keySnapshot) { p, s ->
                                             mainHandler.post {
                                                 progress = p
                                                 statusText = s
@@ -465,7 +468,7 @@ fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil
             Text("CREDIT BY", color = TextSub, fontSize = 11.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(4.dp))
             Text("TAHUASIN", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 2.sp)
-            Text("Intelligence App v4.5", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Intelligence App v4.8", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip("RECON", AccentBlue)
@@ -531,7 +534,7 @@ fun SearchTab(
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("HASIL", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text("${hasil.size} temuan", color = TextSub, fontSize = 12.sp)
+            Text("${hasil.size} temuan · ketuk untuk buka", color = TextSub, fontSize = 11.sp)
         }
         Spacer(Modifier.height(10.dp))
         hasil.forEach { h ->
@@ -552,7 +555,7 @@ fun ToolsTab(onPick: () -> Unit) {
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard("NOMOR", "WA · TG · Line · carrier", AccentBlue, Modifier.weight(1f), onPick)
-        ToolCard("USERNAME", "35+ platform", AccentPurple, Modifier.weight(1f), onPick)
+        ToolCard("USERNAME", "60+ platform", AccentPurple, Modifier.weight(1f), onPick)
     }
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -683,7 +686,10 @@ fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String, serp
 @Composable
 fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onReset: () -> Unit) {
     val ctx = LocalContext.current
-    var temp by remember { mutableStateOf(serpKey) }
+    var temp by remember(serpKey) { mutableStateOf(serpKey) }
+    var testResult by remember { mutableStateOf("") }
+    var testing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     HeaderBar3D()
     Spacer(Modifier.height(14.dp))
     GlassCard {
@@ -725,6 +731,39 @@ fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onRes
         ) {
             Text("SIMPAN KEY", fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = {
+                if (!testing && temp.isNotBlank()) {
+                    testing = true
+                    testResult = "Menguji…"
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) { testSerpKey(temp.trim()) }
+                        testResult = res
+                        testing = false
+                    }
+                }
+            },
+            enabled = temp.isNotBlank() && !testing,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AccentOrange,
+                contentColor = Color.Black
+            )
+        ) {
+            Text(if (testing) "MENGUJI…" else "TEST KEY", fontWeight = FontWeight.Black, fontSize = 15.sp)
+        }
+        if (testResult.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            val c = when {
+                testResult.startsWith("OK") -> AccentGreen
+                testResult.contains("Invalid", true) || testResult.contains("format", true) -> AccentRed
+                testResult.contains("quota", true) || testResult.contains("run out", true) -> AccentAmber
+                else -> TextSub
+            }
+            Text(testResult, color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
+        }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Kuota lokal: $quotaUsed/100", color = TextSub, fontSize = 12.sp)
@@ -735,7 +774,7 @@ fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onRes
                 })
         }
         Spacer(Modifier.height(10.dp))
-        Text("Free plan SerpAPI 100 search/bulan. Scan pakai ~11 kuota (10 Google + 1 Lens). Counter lokal dihitung dari APK ini saja.",
+        Text("Free plan SerpAPI 100 search/bulan. Scan pakai ~11 kuota (10 Google + 1 Lens). Key format: 64 karakter hex (0-9, a-f). Kalau key mulai dengan 'flw_' itu bukan SerpAPI.",
             color = TextDim, fontSize = 11.sp, lineHeight = 16.sp)
     }
     Spacer(Modifier.height(20.dp))
@@ -748,10 +787,10 @@ fun InfoTab() {
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v4.5", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("RECON v4.8", color = TextWhite, fontWeight = FontWeight.SemiBold)
         Text("Intelligence App — OSINT toolkit 80+ platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
-        Text("62 direct check + 10 Google query via SerpAPI + 20 site-search DDG fallback + Google Lens untuk foto. Total 92 sumber.",
+        Text("62 direct check + 10 Google query via SerpAPI + 20 site-search DDG fallback + Google Lens untuk foto. Ketuk baris hasil untuk buka link sumber.",
             color = TextDim, fontSize = 12.sp)
     }
     Spacer(Modifier.height(20.dp))
@@ -824,10 +863,21 @@ fun PressableButton(enabled: Boolean, onClick: () -> Unit, content: @Composable 
 
 @Composable
 fun HasilRow(h: Hasil) {
+    val ctx = LocalContext.current
     val color = when (h.level) { "high" -> AccentGreen; "mid" -> AccentAmber; else -> TextDim }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(GlassBg).border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
+            .clickable {
+                if (h.url.isNotBlank()) {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(h.url))
+                        ctx.startActivity(intent)
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Link tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -838,7 +888,12 @@ fun HasilRow(h: Hasil) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(h.detail, color = TextSub, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(h.platform, color = color, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(h.platform, color = color, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+            if (h.url.isNotBlank()) {
+                Text("↗", color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -900,6 +955,41 @@ class MemCookieJar : CookieJar {
     override fun loadForRequest(url: HttpUrl): List<Cookie> = store.filter { it.matches(url) }
 }
 
+suspend fun testSerpKey(key: String): String {
+    val formatHex = Regex("^[a-fA-F0-9]{64}$").matches(key)
+    val formatBad = key.startsWith("flw_") || key.startsWith("sk_") || key.startsWith("pk_") || key.contains("live_") || key.contains("test_")
+    if (formatBad) {
+        return "✗ Format salah — key bukan format SerpAPI. Key SerpAPI = 64 karakter hex (0-9, a-f). Kalau key mulai 'flw_', 'sk_', 'live_' — itu key dari layanan lain. Ambil dari serpapi.com/dashboard."
+    }
+    if (!formatHex) {
+        return "✗ Format tidak cocok — key SerpAPI harus 64 karakter hex. Key kamu: ${key.length} karakter. Cek lagi di serpapi.com/dashboard."
+    }
+    val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+    return try {
+        val q = URLEncoder.encode("test", "UTF-8")
+        val url = "https://serpapi.com/search?engine=google&q=$q&num=1&api_key=$key"
+        val req = Request.Builder().url(url).build()
+        client.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: return "✗ Server tidak merespon"
+            when {
+                resp.code == 401 -> "✗ Invalid API key — SerpAPI menolak (HTTP 401). Key tidak cocok dengan akun SerpAPI. Copy ulang dari serpapi.com/dashboard."
+                resp.code == 429 -> "✗ Rate limit / kuota habis (HTTP 429). Cek paket di serpapi.com/dashboard."
+                resp.code >= 500 -> "✗ SerpAPI error server (HTTP ${resp.code}). Coba lagi sebentar."
+                body.contains("Invalid API key", true) -> "✗ Invalid API key — SerpAPI bilang key tidak valid."
+                body.contains("run out of searches", true) -> "✗ Kuota habis — 100 search/bulan sudah terpakai. Reset tanggal 1."
+                resp.isSuccessful && body.contains("organic_results") -> "✓ OK — key valid! SerpAPI merespon. Siap dipakai scan."
+                resp.isSuccessful -> "✓ Respon OK tapi tanpa organic_results — mungkin SerpAPI balas struktur lain. Coba scan untuk tes penuh."
+                else -> "✗ HTTP ${resp.code} — ${body.take(120)}"
+            }
+        }
+    } catch (e: Exception) {
+        "✗ Koneksi error: ${e.message?.take(80) ?: "tidak diketahui"}"
+    }
+}
+
 suspend fun lookupAll(
     ctx: Context, fotoUri: Uri?,
     nomor: String, nama: String, kota: String, username: String, email: String,
@@ -923,20 +1013,23 @@ suspend fun lookupAll(
     val directTasks = mutableListOf<suspend () -> Unit>()
 
     directTasks.add {
-        val r = tryGet(client, "https://wa.me/$intl")
+        val url = "https://wa.me/$intl"
+        val r = tryGet(client, url)
         val ok = r?.first == true && (r.second.contains("api.whatsapp.com") || r.second.contains("send"))
-        out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", "wa.me/$intl", if (ok) "high" else "low", "https://wa.me/$intl"))
+        out.add(Hasil("WA", if (ok) "WhatsApp aktif" else "WhatsApp tidak terdaftar", url, if (ok) "high" else "low", url))
     }
     directTasks.add {
-        val r = tryGet(client, "https://t.me/+$intl")
+        val url = "https://t.me/+$intl"
+        val r = tryGet(client, url)
         val t = Regex("og:title\" content=\"([^\"]+)").find(r?.second ?: "")?.groupValues?.get(1)
         val ok = t != null && !t.contains("Telegram", true) && !t.contains("Join", true)
-        out.add(Hasil("TG", if (ok) t ?: "akun" else "tidak ditemukan", "t.me/+$intl", if (ok) "high" else "low", "https://t.me/+$intl"))
+        out.add(Hasil("TG", if (ok) t ?: "akun" else "tidak ditemukan", url, if (ok) "high" else "low", url))
     }
     directTasks.add {
-        val r = tryGet(client, "https://line.me/ti/p/~$intl")
+        val url = "https://line.me/ti/p/~$intl"
+        val r = tryGet(client, url)
         val ok = r?.first == true && !r.second.contains("not found", true)
-        out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", "line.me", if (ok) "mid" else "low", "https://line.me/ti/p/~$intl"))
+        out.add(Hasil("LINE", if (ok) "akun Line publik" else "tidak ada", url, if (ok) "mid" else "low", url))
     }
     directTasks.add {
         val op = when {
@@ -955,7 +1048,7 @@ suspend fun lookupAll(
             intl.startsWith("62887") || intl.startsWith("62888") || intl.startsWith("62889") -> "Smartfren"
             else -> "operator ?"
         }
-        out.add(Hasil("CARRIER", op, "prefix $intl", "mid"))
+        out.add(Hasil("CARRIER", op, "prefix $intl", "mid", "https://www.google.com/search?q=$intl"))
     }
 
     val userPlatforms = listOf(
@@ -1055,16 +1148,21 @@ suspend fun lookupAll(
     if (nama.isNotBlank()) googleQueries.add("site:linkedin.com \"$nama\" \"$kota\"")
 
     if (serpKey.isNotBlank()) {
-        googleQueries.forEachIndexed { i, q ->
-            val r = serpSearch(client, serpKey, q)
-            if (r.first) {
-                quotaUsed++
-                r.second.forEach { (title, link) ->
-                    out.add(Hasil("Google", title, link, "mid", link))
+        val keyOk = Regex("^[a-fA-F0-9]{64}$").matches(serpKey)
+        if (!keyOk) {
+            onProgress(30, "Google dilewati · format key salah (harus 64-hex)")
+        } else {
+            googleQueries.forEachIndexed { i, q ->
+                val r = serpSearch(client, serpKey, q)
+                if (r.first) {
+                    quotaUsed++
+                    r.second.forEach { (title, link) ->
+                        out.add(Hasil("Google", title, link, "mid", link))
+                    }
+                    onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · ${r.second.size} hasil")
+                } else {
+                    onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · ${r.second.size} error")
                 }
-                onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · ${r.second.size} hasil")
-            } else {
-                onProgress(30 + (i * 20 / googleQueries.size.coerceAtLeast(1)), "Google ${i + 1}/${googleQueries.size} · gagal/kuota")
             }
         }
     } else {
@@ -1109,7 +1207,9 @@ suspend fun lookupAll(
     ddgQueries.forEachIndexed { i, q ->
         val r = ddgSearch(client, q)
         r.forEach { (title, link) ->
-            out.add(Hasil("DDG", title, link, "mid", link))
+            if (link.isNotBlank()) {
+                out.add(Hasil("DDG", title, link, "mid", link))
+            }
         }
         onProgress(50 + (i * 20 / ddgQueries.size.coerceAtLeast(1)), "DDG ${i + 1}/${ddgQueries.size}")
     }
@@ -1170,8 +1270,14 @@ suspend fun ddgSearch(client: OkHttpClient, query: String): List<Pair<String, St
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: return emptyList()
             val titles = Regex("result__a[^>]*>([^<]+)</a>").findAll(body).map { it.groupValues[1].trim() }.take(3).toList()
-            val links = Regex("href=\"(//duckduckgo.com/l/\\?uddg=[^\"]+)\"").findAll(body).map { it.groupValues[1] }.take(3).toList()
-            titles.mapIndexed { i, t -> t to links.getOrElse(i) { "" } }
+            val rawLinks = Regex("href=\"(//duckduckgo.com/l/\\?uddg=[^\"]+)\"").findAll(body).map { it.groupValues[1] }.take(3).toList()
+            val decodedLinks = rawLinks.map { raw ->
+                try {
+                    val m = Regex("uddg=([^&]+)").find(raw)
+                    if (m != null) URLDecoder.decode(m.groupValues[1], "UTF-8") else "https:$raw"
+                } catch (e: Exception) { "https:$raw" }
+            }
+            titles.mapIndexed { i, t -> t to decodedLinks.getOrElse(i) { "" } }
         }
     } catch (e: Exception) { emptyList() }
 }
