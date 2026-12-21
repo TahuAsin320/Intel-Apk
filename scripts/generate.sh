@@ -1,4 +1,4 @@
- #!/usr/bin/env bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 mkdir -p app/src/main/java/com/tahuasin/recon \
@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 13
-        versionName "4.4"
+        versionCode 14
+        versionName "4.5"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -176,6 +176,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -421,7 +422,7 @@ fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatBox("KUOTA", "${(100 - quotaUsed).coerceAtLeast(0)}", AccentOrange, Modifier.weight(1f))
-                StatBox("DIRECT", "44", AccentGreen, Modifier.weight(1f))
+                StatBox("DIRECT", "62", AccentGreen, Modifier.weight(1f))
                 StatBox("TEMUAN", "$totalHasil", TextWhite, Modifier.weight(1f))
             }
         }
@@ -444,7 +445,7 @@ fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil
             Text("RECON", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 28.sp, letterSpacing = 3.sp)
             Text("INTELLIGENCE APP", color = AccentOrange, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(12.dp))
-            Text("Recon toolkit untuk mencari jejak digital dari satu nomor, nama, foto, username, atau email. 80 platform, satu laporan.",
+            Text("Recon toolkit untuk mencari jejak digital dari satu nomor, nama, foto, username, atau email. 80+ platform, satu laporan.",
                 color = TextSub, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(16.dp))
             PressableButton(true, onClick = onStartScan) {
@@ -464,13 +465,13 @@ fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil
             Text("CREDIT BY", color = TextSub, fontSize = 11.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(4.dp))
             Text("TAHUASIN", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 2.sp)
-            Text("Intelligence App v4.4", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Intelligence App v4.5", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip("RECON", AccentBlue)
                 Chip("OSINT", AccentPurple)
-                Chip("50+", AccentOrange)
-                Chip("80 WEB", AccentGreen)
+                Chip("80+", AccentOrange)
+                Chip("WEB", AccentGreen)
             }
         }
     }
@@ -551,7 +552,7 @@ fun ToolsTab(onPick: () -> Unit) {
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard("NOMOR", "WA · TG · Line · carrier", AccentBlue, Modifier.weight(1f), onPick)
-        ToolCard("USERNAME", "28 platform", AccentPurple, Modifier.weight(1f), onPick)
+        ToolCard("USERNAME", "35+ platform", AccentPurple, Modifier.weight(1f), onPick)
     }
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -615,7 +616,7 @@ fun SearchForm(
 ) {
     GlassCard {
         Text("Cari akun dari satu nomor", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("80 platform · 1 laporan · scan ~20 detik", color = TextSub, fontSize = 12.sp)
+        Text("80+ platform · 1 laporan · scan ~20 detik", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         GlassField(nomor, setNomor, "Nomor HP *", Icons.Default.Phone)
         Spacer(Modifier.height(8.dp))
@@ -681,6 +682,7 @@ fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String, serp
 
 @Composable
 fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onReset: () -> Unit) {
+    val ctx = LocalContext.current
     var temp by remember { mutableStateOf(serpKey) }
     HeaderBar3D()
     Spacer(Modifier.height(14.dp))
@@ -707,14 +709,30 @@ fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onRes
             )
         )
         Spacer(Modifier.height(10.dp))
-        PressableButton(enabled = temp.isNotBlank(), onClick = { setKey(temp.trim()) }) {
-            Text("SIMPAN KEY", color = Color.White, fontWeight = FontWeight.Bold)
+        Button(
+            onClick = {
+                val k = temp.trim()
+                setKey(k)
+                Toast.makeText(ctx, "Key tersimpan ✓", Toast.LENGTH_SHORT).show()
+            },
+            enabled = temp.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AccentBlue,
+                contentColor = Color.White
+            )
+        ) {
+            Text("SIMPAN KEY", fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Kuota lokal: $quotaUsed/100", color = TextSub, fontSize = 12.sp)
             Text("Reset", color = AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onReset() })
+                modifier = Modifier.clickable {
+                    onReset()
+                    Toast.makeText(ctx, "Kuota direset", Toast.LENGTH_SHORT).show()
+                })
         }
         Spacer(Modifier.height(10.dp))
         Text("Free plan SerpAPI 100 search/bulan. Scan pakai ~11 kuota (10 Google + 1 Lens). Counter lokal dihitung dari APK ini saja.",
@@ -730,10 +748,10 @@ fun InfoTab() {
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v4.4", color = TextWhite, fontWeight = FontWeight.SemiBold)
-        Text("Intelligence App — OSINT toolkit 80 platform.", color = TextSub, fontSize = 12.sp)
+        Text("RECON v4.5", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("Intelligence App — OSINT toolkit 80+ platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Sumber: 44 direct check + 10 Google query via SerpAPI + 16 site-search DDG fallback + Google Lens untuk foto.",
+        Text("62 direct check + 10 Google query via SerpAPI + 20 site-search DDG fallback + Google Lens untuk foto. Total 92 sumber.",
             color = TextDim, fontSize = 12.sp)
     }
     Spacer(Modifier.height(20.dp))
@@ -968,7 +986,38 @@ suspend fun lookupAll(
         "Gravatar" to "https://en.gravatar.com/%s",
         "Keybase" to "https://keybase.io/%s",
         "Linktree" to "https://linktr.ee/%s",
-        "Spotify" to "https://open.spotify.com/user/%s"
+        "Spotify" to "https://open.spotify.com/user/%s",
+        "Telegram username" to "https://t.me/%s",
+        "Signal" to "https://signal.me/#p/+%s",
+        "VK" to "https://vk.com/%s",
+        "OK.ru" to "https://ok.ru/%s",
+        "Weibo" to "https://weibo.com/%s",
+        "Line ID" to "https://line.me/ti/p/~%s",
+        "Discord" to "https://discord.com/users/%s",
+        "Dribbble" to "https://dribbble.com/%s",
+        "Behance" to "https://www.behance.net/%s",
+        "ProductHunt" to "https://www.producthunt.com/@%s",
+        "Replit" to "https://replit.com/@%s",
+        "CodePen" to "https://codepen.io/%s",
+        "LeetCode" to "https://leetcode.com/%s",
+        "HackerNews" to "https://news.ycombinator.com/user?id=%s",
+        "Goodreads" to "https://www.goodreads.com/%s",
+        "Letterboxd" to "https://letterboxd.com/%s",
+        "Trakt" to "https://trakt.tv/users/%s",
+        "LastFM" to "https://www.last.fm/user/%s",
+        "Bandcamp" to "https://bandcamp.com/%s",
+        "MixCloud" to "https://www.mixcloud.com/%s",
+        "Yelp" to "https://www.yelp.com/user_details?userid=%s",
+        "TripAdvisor" to "https://www.tripadvisor.com/members/%s",
+        "Wikia" to "https://%s.fandom.com",
+        "WordPress" to "https://%s.wordpress.com",
+        "Blogger" to "https://%s.blogspot.com",
+        "AboutMe" to "https://about.me/%s",
+        "Carrd" to "https://%s.carrd.co",
+        "Tumblr" to "https://%s.tumblr.com",
+        "Bilibili" to "https://space.bilibili.com/%s",
+        "Douyin" to "https://www.douyin.com/user/%s",
+        "Kuaishou" to "https://www.kuaishou.com/profile/%s"
     )
 
     if (username.isNotBlank()) {
@@ -1040,11 +1089,21 @@ suspend fun lookupAll(
         ddgQueries.add("site:tokopedia.com \"$nama\"")
         ddgQueries.add("site:bukalapak.com \"$nama\"")
         ddgQueries.add("site:blibli.com \"$nama\"")
+        ddgQueries.add("site:linkedin.com \"$nama\" \"$kota\"")
+        ddgQueries.add("site:kompasiana.com \"$nama\"")
+        ddgQueries.add("site:detik.com \"$nama\"")
+        ddgQueries.add("site:quora.com \"$nama\"")
     } else if (username.isNotBlank()) {
         ddgQueries.add("site:instagram.com \"$username\"")
         ddgQueries.add("site:tiktok.com \"$username\"")
         ddgQueries.add("site:facebook.com \"$username\"")
         ddgQueries.add("site:youtube.com \"$username\"")
+        ddgQueries.add("site:x.com \"$username\"")
+        ddgQueries.add("site:github.com \"$username\"")
+        ddgQueries.add("site:reddit.com \"$username\"")
+        ddgQueries.add("site:twitch.tv \"$username\"")
+        ddgQueries.add("site:pinterest.com \"$username\"")
+        ddgQueries.add("site:medium.com \"$username\"")
     }
 
     ddgQueries.forEachIndexed { i, q ->
