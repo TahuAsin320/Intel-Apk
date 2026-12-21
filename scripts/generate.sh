@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName "4.3"
+        versionCode 13
+        versionName "4.4"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -182,6 +182,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -463,7 +464,7 @@ fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil
             Text("CREDIT BY", color = TextSub, fontSize = 11.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(4.dp))
             Text("TAHUASIN", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 2.sp)
-            Text("Intelligence App v4.3", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Intelligence App v4.4", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip("RECON", AccentBlue)
@@ -729,7 +730,7 @@ fun InfoTab() {
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v4.3", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("RECON v4.4", color = TextWhite, fontWeight = FontWeight.SemiBold)
         Text("Intelligence App — OSINT toolkit 80 platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Text("Sumber: 44 direct check + 10 Google query via SerpAPI + 16 site-search DDG fallback + Google Lens untuk foto.",
