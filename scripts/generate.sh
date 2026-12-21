@@ -51,8 +51,8 @@ android {
         applicationId "com.tahuasin.recon"
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName "4.2"
+        versionCode 12
+        versionName "4.3"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -182,7 +182,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -212,12 +211,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -249,18 +245,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val BgTop = Color(0xFF05050C)
-val BgMid = Color(0xFF111124)
-val BgBot = Color(0xFF1A1A32)
-val GlassBg = Color(0x16FFFFFF)
-val GlassBorder = Color(0x30FFFFFF)
+val BgDeep = Color(0xFF08080F)
+val BgCardSolid = Color(0xFF12121A)
+val GlassBg = Color(0x1AFFFFFF)
+val GlassBorder = Color(0x26FFFFFF)
 val TextWhite = Color(0xFFF5F5F7)
-val TextSub = Color(0xFFB0B0BC)
-val TextDim = Color(0xFF7A7A88)
+val TextSub = Color(0xFFA0A0B0)
+val TextDim = Color(0xFF6E6E7E)
+val AccentOrange = Color(0xFFFF9F43)
+val AccentOrangeSoft = Color(0x33FF9F43)
 val AccentBlue = Color(0xFF3B82F6)
 val AccentPurple = Color(0xFF8B5CF6)
 val AccentGreen = Color(0xFF22C55E)
 val AccentAmber = Color(0xFFF59E0B)
+val AccentRed = Color(0xFFEF4444)
 
 data class Hasil(val platform: String, val title: String, val detail: String, val level: String, val url: String = "")
 
@@ -268,7 +266,6 @@ data class Hasil(val platform: String, val title: String, val detail: String, va
 fun App() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("recon", Context.MODE_PRIVATE) }
-    var screen by remember { mutableStateOf(0) }
     var tab by remember { mutableStateOf(0) }
     var nomor by remember { mutableStateOf("") }
     var nama by remember { mutableStateOf("") }
@@ -301,158 +298,290 @@ fun App() {
                (if (email.isNotBlank()) 5 else 0) +
                (if (kota.isNotBlank()) 5 else 0)
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgTop, BgMid, BgBot)))) {
+    Box(Modifier.fillMaxSize().background(BgDeep)) {
         Column(Modifier.fillMaxSize()) {
-            if (screen == 0) {
-                MenuScreen(onStart = { screen = 1; tab = 0 })
-            } else {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    Spacer(Modifier.height(8.dp))
-                    HeaderBar3D()
-                    Spacer(Modifier.height(18.dp))
-
-                    if (tab == 0) {
-                        SearchForm(
-                            nomor, { nomor = it },
-                            nama, { nama = it },
-                            kota, { kota = it },
-                            username, { username = it },
-                            email, { email = it },
-                            showMore, { showMore = !showMore },
-                            fotoUri, { picker.launch("image/*") },
-                            exif, skor
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        StatusCard(busy, progress, skor, statusText, serpKey, quotaUsed)
-                        Spacer(Modifier.height(16.dp))
-                        PressableButton(
-                            enabled = nomor.isNotBlank() && !busy,
-                            onClick = {
-                                if (!busy && nomor.isNotBlank()) {
-                                    busy = true
-                                    progress = 0
-                                    statusText = "Menyiapkan…"
-                                    hasil = emptyList()
-                                    scope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            lookupAll(ctx, fotoUri, nomor, nama, kota, username, email, serpKey) { p, s ->
-                                                mainHandler.post {
-                                                    progress = p
-                                                    statusText = s
-                                                }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                when (tab) {
+                    0 -> HomeTab(onStartScan = { tab = 1 }, serpKey, quotaUsed, hasil.size)
+                    1 -> SearchTab(
+                        nomor, { nomor = it },
+                        nama, { nama = it },
+                        kota, { kota = it },
+                        username, { username = it },
+                        email, { email = it },
+                        showMore, { showMore = !showMore },
+                        fotoUri, { picker.launch("image/*") },
+                        exif, skor, busy, progress, statusText, serpKey, quotaUsed, hasil,
+                        onScan = {
+                            if (!busy && nomor.isNotBlank()) {
+                                busy = true
+                                progress = 0
+                                statusText = "Menyiapkan…"
+                                hasil = emptyList()
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        lookupAll(ctx, fotoUri, nomor, nama, kota, username, email, serpKey) { p, s ->
+                                            mainHandler.post {
+                                                progress = p
+                                                statusText = s
                                             }
                                         }
-                                        hasil = res.first
-                                        quotaUsed += res.second
-                                        prefs.edit().putInt("quota_used", quotaUsed).apply()
-                                        busy = false
-                                        progress = 100
-                                        statusText = "Selesai · ${res.first.size} temuan · ${res.second} kuota SerpAPI"
                                     }
+                                    hasil = res.first
+                                    quotaUsed += res.second
+                                    prefs.edit().putInt("quota_used", quotaUsed).apply()
+                                    busy = false
+                                    progress = 100
+                                    statusText = "Selesai · ${res.first.size} temuan · ${res.second} kuota SerpAPI"
                                 }
                             }
-                        ) {
-                            Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
-                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
-
-                        if (hasil.isNotEmpty()) {
-                            Spacer(Modifier.height(18.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("HASIL", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("${hasil.size} temuan", color = TextSub, fontSize = 12.sp)
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            hasil.forEach { h ->
-                                HasilRow(h)
-                                Spacer(Modifier.height(8.dp))
-                            }
-                        }
-                        Spacer(Modifier.height(20.dp))
-                    }
-
-                    if (tab == 1) SettingsTab(serpKey, setKey = {
+                    )
+                    2 -> ToolsTab(onPick = { tab = 1 })
+                    3 -> SettingsTab(serpKey, setKey = {
                         serpKey = it
                         prefs.edit().putString("serpapi_key", it).apply()
                     }, quotaUsed, onReset = {
                         quotaUsed = 0
                         prefs.edit().putInt("quota_used", 0).apply()
                     })
-
-                    if (tab == 2) InfoTab()
+                    4 -> InfoTab()
                 }
-                BottomNavBar(tab, onHome = { screen = 0 }, onSelect = { tab = it })
             }
+            BottomNavBar(tab, onSelect = { tab = it })
         }
     }
 }
 
 @Composable
-fun MenuScreen(onStart: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(GlassBg)
-                .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(Modifier.size(140.dp).clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0x33FFFFFF), Color.Transparent))),
-                contentAlignment = Alignment.Center) {
-                Image(painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "RECON",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(120.dp))
-            }
-            Spacer(Modifier.height(18.dp))
-            Title3D("RECON")
-            Spacer(Modifier.height(6.dp))
-            Text("INTELLIGENCE APP", color = AccentBlue, fontWeight = FontWeight.Bold,
-                fontSize = 12.sp, letterSpacing = 4.sp)
-            Spacer(Modifier.height(20.dp))
-            Text("Recon toolkit. Cari jejak digital dari satu input.",
-                color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            Text("80 platform · nomor, nama, foto, username, email · satu laporan.",
-                color = TextSub, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
-            Spacer(Modifier.height(26.dp))
-            GlassStartButton(onClick = onStart)
-            Spacer(Modifier.height(10.dp))
-            Text("v4.2 · by TahuAsin", color = TextDim, fontSize = 11.sp)
-        }
-    }
-}
+fun HomeTab(onStartScan: () -> Unit, serpKey: String, quotaUsed: Int, totalHasil: Int) {
+    Spacer(Modifier.height(8.dp))
+    HeaderBar3D()
+    Spacer(Modifier.height(18.dp))
 
-@Composable
-fun GlassStartButton(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "start")
-    Box(
-        Modifier.fillMaxWidth().height(64.dp).scale(scale)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0x2AFFFFFF))
-            .border(1.2.dp, Brush.horizontalGradient(listOf(AccentBlue, AccentPurple)),
-                RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = BgCardSolid),
+        border = BorderStroke(1.dp, GlassBorder),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Text("MULAI", color = Color.White, fontWeight = FontWeight.Black,
-            fontSize = 20.sp, letterSpacing = 6.sp)
+        Column(Modifier.padding(18.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(AccentOrangeSoft),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Home, null, tint = AccentOrange)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ACTIVE SESSION", color = TextSub, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                    Text("RECON CORE READY", color = AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(AccentOrange)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text("READY", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x33FFFFFF))) {
+                Box(Modifier.fillMaxWidth(if (serpKey.isNotBlank()) 0.95f else 0.51f)
+                    .height(10.dp).clip(RoundedCornerShape(5.dp)).background(AccentOrange))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("ENGINE STABILITY", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                Text(if (serpKey.isNotBlank()) "95% · STABIL" else "51% · BELUM ADA KEY",
+                    color = AccentOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = BgCardSolid),
+        border = BorderStroke(1.dp, GlassBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, null, tint = TextWhite, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("STATUS SERVER", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 1.5.sp)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x3322C55E))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(AccentGreen))
+                        Spacer(Modifier.width(6.dp))
+                        Text("ON", color = AccentGreen, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatBox("KUOTA", "${(100 - quotaUsed).coerceAtLeast(0)}", AccentOrange, Modifier.weight(1f))
+                StatBox("DIRECT", "44", AccentGreen, Modifier.weight(1f))
+                StatBox("TEMUAN", "$totalHasil", TextWhite, Modifier.weight(1f))
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = BgCardSolid),
+        border = BorderStroke(1.dp, GlassBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, null, tint = AccentOrange, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("TENTANG APLIKASI", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 1.5.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("RECON", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 28.sp, letterSpacing = 3.sp)
+            Text("INTELLIGENCE APP", color = AccentOrange, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 3.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("Recon toolkit untuk mencari jejak digital dari satu nomor, nama, foto, username, atau email. 80 platform, satu laporan.",
+                color = TextSub, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(16.dp))
+            PressableButton(true, onClick = onStartScan) {
+                Text("MULAI SCAN", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 3.sp)
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = BgCardSolid),
+        border = BorderStroke(1.dp, GlassBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text("CREDIT BY", color = TextSub, fontSize = 11.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("TAHUASIN", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 2.sp)
+            Text("Intelligence App v4.3", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Chip("RECON", AccentBlue)
+                Chip("OSINT", AccentPurple)
+                Chip("50+", AccentOrange)
+                Chip("80 WEB", AccentGreen)
+            }
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+fun StatBox(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x1AFFFFFF))
+            .border(1.dp, GlassBorder, RoundedCornerShape(16.dp)).padding(12.dp)
+    ) {
+        Text(label, color = TextSub, fontSize = 10.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(value, color = valueColor, fontWeight = FontWeight.Black, fontSize = 20.sp, fontFamily = FontFamily.Monospace)
     }
 }
 
 @Composable
-fun Title3D(text: String) {
-    val baseStyle = TextStyle(fontSize = 48.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-    Box(contentAlignment = Alignment.Center) {
-        Text(text, style = baseStyle.copy(color = Color(0xCC000000)),
-            modifier = Modifier.offset(3.dp, 4.dp))
-        Text(text, style = baseStyle, color = AccentPurple, modifier = Modifier.offset(1.5.dp, 2.dp))
-        Text(text, style = baseStyle, color = AccentBlue, modifier = Modifier.offset(0.dp, 1.dp))
-        Text(text, style = baseStyle, color = Color(0xFFE8ECFF))
+fun Chip(text: String, color: Color) {
+    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.15f))
+        .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+        .padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Text(text, color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+fun SearchTab(
+    nomor: String, setNomor: (String) -> Unit,
+    nama: String, setNama: (String) -> Unit,
+    kota: String, setKota: (String) -> Unit,
+    username: String, setUsername: (String) -> Unit,
+    email: String, setEmail: (String) -> Unit,
+    showMore: Boolean, toggleMore: () -> Unit,
+    fotoUri: Uri?, onPickPhoto: () -> Unit,
+    exif: String?, skor: Int,
+    busy: Boolean, progress: Int, statusText: String,
+    serpKey: String, quotaUsed: Int,
+    hasil: List<Hasil>, onScan: () -> Unit
+) {
+    HeaderBar3D()
+    Spacer(Modifier.height(14.dp))
+    SearchForm(
+        nomor, setNomor, nama, setNama, kota, setKota,
+        username, setUsername, email, setEmail,
+        showMore, toggleMore, fotoUri, onPickPhoto, exif, skor
+    )
+    Spacer(Modifier.height(14.dp))
+    StatusCard(busy, progress, skor, statusText, serpKey, quotaUsed)
+    Spacer(Modifier.height(14.dp))
+    PressableButton(nomor.isNotBlank() && !busy, onClick = onScan) {
+        Text(if (busy) "SCAN BERJALAN…" else "CARI SEKARANG",
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    }
+    if (hasil.isNotEmpty()) {
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("HASIL", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("${hasil.size} temuan", color = TextSub, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        hasil.forEach { h ->
+            HasilRow(h)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+fun ToolsTab(onPick: () -> Unit) {
+    HeaderBar3D()
+    Spacer(Modifier.height(14.dp))
+    Text("TOOLS", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 22.sp, letterSpacing = 2.sp)
+    Text("Alat bantu RECON", color = TextSub, fontSize = 12.sp)
+    Spacer(Modifier.height(16.dp))
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolCard("NOMOR", "WA · TG · Line · carrier", AccentBlue, Modifier.weight(1f), onPick)
+        ToolCard("USERNAME", "28 platform", AccentPurple, Modifier.weight(1f), onPick)
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolCard("FOTO", "EXIF + Lens + Market", AccentOrange, Modifier.weight(1f), onPick)
+        ToolCard("EMAIL", "Breach + Gravatar", AccentGreen, Modifier.weight(1f), onPick)
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolCard("MARKETPLACE", "Shopee · Tokopedia · Lazada", AccentAmber, Modifier.weight(1f), onPick)
+        ToolCard("GOOGLE LENS", "Reverse image", AccentRed, Modifier.weight(1f), onPick)
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+fun ToolCard(title: String, sub: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(20.dp)).background(BgCardSolid)
+            .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(16.dp)
+    ) {
+        Column {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center) {
+                Box(Modifier.size(16.dp).clip(CircleShape).background(color))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = TextWhite, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(sub, color = TextSub, fontSize = 11.sp, lineHeight = 15.sp)
+        }
     }
 }
 
@@ -552,6 +681,8 @@ fun StatusCard(busy: Boolean, progress: Int, skor: Int, statusText: String, serp
 @Composable
 fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onReset: () -> Unit) {
     var temp by remember { mutableStateOf(serpKey) }
+    HeaderBar3D()
+    Spacer(Modifier.height(14.dp))
     GlassCard {
         Text("SETTINGS", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(14.dp))
@@ -588,19 +719,23 @@ fun SettingsTab(serpKey: String, setKey: (String) -> Unit, quotaUsed: Int, onRes
         Text("Free plan SerpAPI 100 search/bulan. Scan pakai ~11 kuota (10 Google + 1 Lens). Counter lokal dihitung dari APK ini saja.",
             color = TextDim, fontSize = 11.sp, lineHeight = 16.sp)
     }
+    Spacer(Modifier.height(20.dp))
 }
 
 @Composable
 fun InfoTab() {
+    HeaderBar3D()
+    Spacer(Modifier.height(14.dp))
     GlassCard {
         Text("TENTANG", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
-        Text("RECON v4.2", color = TextWhite, fontWeight = FontWeight.SemiBold)
+        Text("RECON v4.3", color = TextWhite, fontWeight = FontWeight.SemiBold)
         Text("Intelligence App — OSINT toolkit 80 platform.", color = TextSub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Text("Sumber: 44 direct check + 10 Google query via SerpAPI + 16 site-search DDG fallback + Google Lens untuk foto.",
             color = TextDim, fontSize = 12.sp)
     }
+    Spacer(Modifier.height(20.dp))
 }
 
 @Composable
@@ -689,16 +824,25 @@ fun HasilRow(h: Hasil) {
 }
 
 @Composable
-fun BottomNavBar(tab: Int, onHome: () -> Unit, onSelect: (Int) -> Unit) {
+fun BottomNavBar(tab: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Color(0xCC12121A))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        NavItem("Menu", Icons.Default.Home, false) { onHome() }
-        NavItem("Search", Icons.Default.Search, tab == 0) { onSelect(0) }
-        NavItem("Settings", Icons.Default.Settings, tab == 1) { onSelect(1) }
-        NavItem("Info", Icons.Default.Info, tab == 2) { onSelect(2) }
+        NavItem("Home", Icons.Default.Home, tab == 0) { onSelect(0) }
+        NavItem("Search", Icons.Default.Search, tab == 1) { onSelect(1) }
+        Box(
+            Modifier.size(56.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(AccentOrange, Color(0xFFFF7B3C))))
+                .clickable { onSelect(2) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Search, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        NavItem("Settings", Icons.Default.Settings, tab == 3) { onSelect(3) }
+        NavItem("Info", Icons.Default.Info, tab == 4) { onSelect(4) }
     }
 }
 
@@ -709,13 +853,13 @@ fun NavItem(label: String, icon: ImageVector, active: Boolean, onClick: () -> Un
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(100), label = "nav")
     Column(
         Modifier.scale(scale).clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0x333B82F6) else Color.Transparent)
+            .background(if (active) Color(0x33FF9F43) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, tint = if (active) AccentBlue else TextSub)
-        Text(label, color = if (active) AccentBlue else TextSub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Icon(icon, null, tint = if (active) AccentOrange else TextSub, modifier = Modifier.size(20.dp))
+        Text(label, color = if (active) AccentOrange else TextSub, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
